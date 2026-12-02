@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaDialer</string>
+
+    <string name="channel_sip_status">SIP registreerimine</string>
+    <string name="channel_incoming_calls">Sissetulevad kõned</string>
+    <string name="channel_ongoing_calls">Aktiivsed kõned</string>
+    <string name="channel_essential_missed">Vastamata ja Essential</string>
+
+    <string name="tab_favorites">Lemmikud</string>
+    <string name="tab_recents">Hiljutised</string>
+    <string name="tab_contacts">Kontaktid</string>
+    <string name="search_hint">Otsi kontakte ja numbreid</string>
+    <string name="clear_search">Tühjenda</string>
+    <string name="lines_badge">Liinid</string>
+    <string name="sip_badge">SIP</string>
+    <string name="sim_badge">SIM</string>
+    <string name="dialpad_desc">Numbriklaviatuur</string>
+    <string name="active_call_banner">Aktiivne kõne: %1$s</string>
+    <string name="return_to_call">Tagasi</string>
+
+    <string name="default_dialer_title">Määra NovaDialer vaikimisi telefonirakenduseks</string>
+    <string name="default_dialer_subtitle">Vajalik GSM/SIM kõnede ja Pixeli kõneekraani jaoks</string>
+    <string name="set_default">Määra</string>
+    <string name="default_dialer_active">Vaikimisi telefonirakendus on aktiivne</string>
+
+    <string name="filter_all">Kõik</string>
+    <string name="filter_sim">SIM</string>
+    <string name="filter_sip">SIP</string>
+    <string name="speed_dial">Kiirvalimine</string>
+    <string name="add">Lisa</string>
+    <string name="remove">Eemalda</string>
+    <string name="favorites_empty">Lisa sageli valitavad numbrid või PBX sisenumbrid\nühe puudutusega helistamiseks</string>
+    <string name="recents_empty">Kõneajalugu on tühi</string>
+    <string name="clear_sip_logs">Tühjenda SIP</string>
+    <string name="add_to_favorites">Lisa lemmikutesse</string>
+    <string name="call">Helista</string>
+    <string name="contacts_permission_msg">Luba juurdepääs kontaktidele ja telefonile SIM-kõnede ja ajaloo jaoks</string>
+    <string name="allow">Luba</string>
+    <string name="contacts_empty">Kontakte ei leitud</string>
+    <string name="add_favorite_title">Lisa lemmikutesse</string>
+    <string name="favorite_name_hint">Nimi (nt Kontor / 101)</string>
+    <string name="favorite_number_hint">Number või SIP URI</string>
+    <string name="favorite_line_optional">Kinnita liin (valikuline)</string>
+    <string name="line_any_default">Järgi puudutuse seadet</string>
+    <string name="cancel">Tühista</string>
+    <string name="close">Sulge</string>
+    <string name="save">Salvesta</string>
+    <string name="edit">Muuda</string>
+    <string name="delete">Kustuta</string>
+    <string name="reset">Lähtesta</string>
+    <string name="confirm">Kinnita</string>
+
+    <string name="enter_number">Sisesta number</string>
+    <string name="backspace">Kustuta</string>
+    <string name="select_line">Vali liin</string>
+    <string name="choose_line_title">Vali helistamise liin</string>
+    <string name="choose_line_for_number">Helista %1$s kaudu:</string>
+    <string name="no_lines_available">Saadaolevaid SIM-kaarte ega SIP-kontosid pole</string>
+    <string name="section_sim_cards">SIM-kaardid</string>
+    <string name="section_sip_accounts">SIP-kontod</string>
+    <string name="call_via_line">Kaudu: %1$s</string>
+    <string name="emergency_override_hint">Hädaabinumber — valitakse mobiilivõrgu kaudu</string>
+
+    <string name="route_error_title">Kõne blokeeritud (Range režiim)</string>
+    <string name="route_err_empty_number">Sisesta telefoninumber või SIP-aadress.</string>
+    <string name="route_err_no_line">Kõneliini pole valitud. Vali esmalt SIM või SIP.</string>
+    <string name="route_err_sim_unavailable">Valitud SIM „%1$s“ pole saadaval. Kõne katkestati ilma liini vahetamata.</string>
+    <string name="route_err_sim_permission">SIM-kõnedeks puudub CALL_PHONE luba.</string>
+    <string name="route_err_sip_missing">Valitud SIP-konto on kustutatud. SIM-ile ei lülituta ümber.</string>
+    <string name="route_err_sip_disabled">SIP-konto „%1$s“ on keelatud. SIM-ile ei lülituta ümber.</string>
+    <string name="route_err_sip_offline">SIP-konto „%1$s“ pole võrgus (%2$s). Kõne tühistati — EI lülitu SIM-ile.</string>
+    <string name="route_err_sip_busy">Teine SIP-kõne on juba aktiivne.</string>
+    <string name="route_err_sip_engine">SIP-mootor ei suutnud kõnet alustada. EI lülitu SIM-ile.</string>
+    <string name="route_err_cellular_failed">SIM-kõne alustamine Android Telecomi kaudu ebaõnnestus.</string>
+
+    <string name="decline">Keeldu</string>
+    <string name="answer">Vasta</string>
+    <string name="hangup">Lõpeta</string>
+    <string name="mute">Vaigista</string>
+    <string name="keypad">Klaviatuur</string>
+    <string name="hold">Ootele</string>
+    <string name="resume">Jätka</string>
+    <string name="swap">Vaheta</string>
+    <string name="merge">Ühenda</string>
+    <string name="audio">Heli</string>
+    <string name="audio_route_title">Heliväljund</string>
+    <string name="audio_earpiece">Telefon</string>
+    <string name="audio_speaker">Valjuhääldi</string>
+    <string name="audio_bluetooth">Bluetooth</string>
+    <string name="audio_headset">Peakomplekt</string>
+    <string name="conference_call">Konverents (%1$d)</string>
+
+    <string name="phase_dialing">Helistamine…</string>
+    <string name="phase_ringing">Kutsub…</string>
+    <string name="phase_incoming">Sissetulev kõne</string>
+    <string name="phase_connecting">Ühendamine…</string>
+    <string name="phase_active">Kõne käib</string>
+    <string name="phase_on_hold">Ootel</string>
+    <string name="phase_disconnecting">Lõpetamine…</string>
+    <string name="phase_ended">Kõne lõppes</string>
+
+    <string name="reg_unregistered">Võrgust väljas</string>
+    <string name="reg_registering">Registreerimine…</string>
+    <string name="reg_registered">Võrgus</string>
+    <string name="reg_error">Viga</string>
+
+    <string name="provider_local_name">Kohalik PBX / LAN</string>
+    <string name="provider_local_desc">Asterisk, FreePBX, 3CX või kohalik SIP-server</string>
+    <string name="provider_zadarma_name">Zadarma</string>
+    <string name="provider_zadarma_desc">Zadarma pilve-PBX ja SIP</string>
+    <string name="provider_custom_name">Kohandatud SIP</string>
+    <string name="provider_custom_desc">Serveri, pordi ja puhverserveri käsitsi seadistamine</string>
+
+    <string name="settings_title">Liinid ja seaded</string>
+    <string name="settings_subtitle">SIM-kaardid, SIP-kontod, range marsruutimine, teema</string>
+    <string name="sim_rename_title">Nimeta SIM-kaart ümber</string>
+    <string name="sim_rename_hint">Kohandatud nimi (nt Isiklik / Töö)</string>
+    <string name="sim_none_detected">Aktiivseid SIM-kaarte ei tuvastatud (anna telefoniluba)</string>
+    <string name="rename">Nimeta ümber</string>
+
+    <string name="routing_section_title">Range kõnede marsruutimine</string>
+    <string name="emergency_sim_title">Hädaabinumbrid (112, 911) alati SIM-i kaudu</string>
+    <string name="emergency_sim_subtitle">Suuna 112/911 alati mobiilivõrku. Lülita välja ainult kohaliku PBX-i jaoks.</string>
+    <string name="emergency_disable_warning_title">Keelata sunnitud SIM hädaabinumbritele?</string>
+    <string name="emergency_disable_warning_body">Väljalülitamisel järgivad 112 ja 911 rangelt valitud liini (sh SIP / kohalik PBX) ega lülitu automaatselt mobiilsele hädaabikõnele.</string>
+
+    <string name="tap_behavior_title">Käitumine loendis puudutamisel</string>
+    <string name="tap_behavior_smart">Nutikas (Hiljutised: sama liin, Kontaktid: valitud)</string>
+    <string name="tap_behavior_selected">Kasuta alati praegu valitud liini</string>
+    <string name="tap_behavior_ask">Küsi alati, millist liini kasutada</string>
+
+    <string name="appearance_section_title">Välimus ja heli</string>
+    <string name="theme_title">Teema</string>
+    <string name="theme_system">Süsteem</string>
+    <string name="theme_light">Hele</string>
+    <string name="theme_dark">Tume</string>
+    <string name="theme_oled">OLED Süsimust</string>
+    <string name="dynamic_color_title">Material You dünaamilised värvid</string>
+    <string name="dynamic_color_subtitle">Taustapildi aktsentvärvid (Android 12+)</string>
+
+    <string name="custom_ringback_title">Kohandatud kutsetoon</string>
+    <string name="custom_ringback_subtitle">Esita valimisel oma helifaili</string>
+    <string name="custom_ringback_pick">Helifail: %1$s</string>
+    <string name="custom_ringback_none">Valimata (puuduta heli valimiseks)</string>
+    <string name="custom_ringback_saved">Kutsetoon salvestatud: %1$s</string>
+    <string name="custom_ringback_failed">Helifaili laadimine ebaõnnestus</string>
+
+    <string name="auto_start_title">Käivita SIP taustal</string>
+    <string name="auto_start_subtitle">Registreeri SIP automaatselt käivitamisel</string>
+    <string name="glyph_title">Nothing Glyph tugi</string>
+    <string name="glyph_subtitle">Kohandatud Glyph/vibratsioonimustrid sissetulevatel kõnedel</string>
+
+    <string name="accounts_empty">SIP-kontosid pole seadistatud.\nPuuduta Lisa.</string>
+    <string name="new_account_title">Uus SIP-konto</string>
+    <string name="edit_account_title">Muuda SIP-kontot</string>
+    <string name="provider_label">Teenusepakkuja</string>
+    <string name="account_name_hint">Nimi (nt Kontor / Zadarma)</string>
+    <string name="username_hint">SIP ID / Sisenumber</string>
+    <string name="password_hint">Parool</string>
+    <string name="server_hint">Server / IP</string>
+    <string name="port_hint">Port</string>
+    <string name="transport_label">Transport</string>
+    <string name="auth_user_hint">Auth kasutaja (kui erineb)</string>
+    <string name="outbound_proxy_hint">Outbound Proxy (valikuline)</string>
+
+    <string name="notif_no_accounts">Aktiivseid SIP-kontosid pole</string>
+    <string name="notif_all_online">SIP võrgus (%1$d/%2$d)</string>
+    <string name="notif_partial_online">SIP ühendatud: %1$d / %2$d</string>
+    <string name="notif_missed_call">Vastamata (%1$s): %2$s</string>
+    <string name="notif_answer">Vasta</string>
+    <string name="notif_decline">Keeldu</string>
+    <string name="notif_hangup">Lõpeta</string>
+
+    <string name="faq_title">KKK ja privaatsus</string>
+    <string name="faq_q1">Kas NovaDialer kogub telemeetriat või vajab GMS-i?</string>
+    <string name="faq_a1">Ei. NovaDialer on 100% telemeetriavaba ega vaja Google Mobile Services (GMS) teenuseid.</string>
+    <string name="faq_q2">Kuidas range marsruutimine väldib vale liini kõnesid?</string>
+    <string name="faq_a2">Fail-closed CallRouter ei lülitu kunagi vaikselt SIP-ilt SIM-ile ega SIM-kaartide vahel.</string>
+    <string name="faq_q3">Kuidas SIP-paroole salvestatakse?</string>
+    <string name="faq_a3">Andmed krüpteeritakse kohapeal AndroidKeyStore (AES-256-GCM) abil ega lahku seadmest.</string>
+    <string name="faq_q4">Kuidas SIM ja SIP koos töötavad?</string>
+    <string name="faq_a4">NovaDialer töötab vaikimisi telefonirakendusena (InCallService) GSM/VoLTE/CDMA jaoks ning käitab eraldi SIP ConnectionService + Linphone mootorit.</string>
+    <string name="faq_q5">Kuidas töötavad oma kutsetoon, Nothing Glyph ja OLED Süsimust?</string>
+    <string name="faq_a5">Oma kutsetoon mängib valimisel kohalikku helifaili. Nothing Glyph töötab Nothing Phone seadmetel ilma väliste SDK-deta. OLED Süsimust kasutab ehtsat #000000 tausta koos Material You aktsentidega.</string>
+    <string name="faq_q6">Milliseid avatud lähtekoodiga komponente NovaDialer kasutab?</string>
+    <string name="faq_a6">Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX, Linphone SDK (liblinphone, GPLv3) ilma Firebase/GMS-ita, Android Telecom (InCallService + Self-Managed ConnectionService) ja AndroidKeyStore AES-256-GCM. Inspireeritud Fossify Phone ja LibreDial projektidest — 100% Telemetry Free.</string>
+</resources>

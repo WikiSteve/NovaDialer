@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaDialer</string>
+
+    <string name="channel_sip_status">SIP 註冊</string>
+    <string name="channel_incoming_calls">來電</string>
+    <string name="channel_ongoing_calls">通話中</string>
+    <string name="channel_essential_missed">未接來電與 Essential</string>
+
+    <string name="tab_favorites">最愛</string>
+    <string name="tab_recents">最近通話</string>
+    <string name="tab_contacts">聯絡人</string>
+    <string name="search_hint">搜尋聯絡人與號碼</string>
+    <string name="clear_search">清除</string>
+    <string name="lines_badge">線路</string>
+    <string name="sip_badge">SIP</string>
+    <string name="sim_badge">SIM</string>
+    <string name="dialpad_desc">撥號鍵盤</string>
+    <string name="active_call_banner">通話中：%1$s</string>
+    <string name="return_to_call">返回</string>
+
+    <string name="default_dialer_title">將 NovaDialer 設為預設電話應用程式</string>
+    <string name="default_dialer_subtitle">原生 GSM/SIM 通話與 Pixel 通話畫面所需</string>
+    <string name="set_default">設為預設</string>
+    <string name="default_dialer_active">已設為預設電話應用程式</string>
+
+    <string name="filter_all">全部</string>
+    <string name="filter_sim">SIM</string>
+    <string name="filter_sip">SIP</string>
+    <string name="speed_dial">快速撥號</string>
+    <string name="add">新增</string>
+    <string name="remove">移除</string>
+    <string name="favorites_empty">新增常用號碼或內線分機\n一鍵快速撥號</string>
+    <string name="recents_empty">通話紀錄為空</string>
+    <string name="clear_sip_logs">清除 SIP</string>
+    <string name="add_to_favorites">加入最愛</string>
+    <string name="call">撥打</string>
+    <string name="contacts_permission_msg">請允許存取聯絡人與電話權限以使用 SIM 通話與紀錄</string>
+    <string name="allow">允許</string>
+    <string name="contacts_empty">找不到聯絡人</string>
+    <string name="add_favorite_title">加入最愛</string>
+    <string name="favorite_name_hint">名稱（例如：辦公室 / 101）</string>
+    <string name="favorite_number_hint">號碼或 SIP URI</string>
+    <string name="favorite_line_optional">釘選線路（選填）</string>
+    <string name="line_any_default">依點擊行為設定</string>
+    <string name="cancel">取消</string>
+    <string name="close">關閉</string>
+    <string name="save">儲存</string>
+    <string name="edit">編輯</string>
+    <string name="delete">刪除</string>
+    <string name="reset">重設</string>
+    <string name="confirm">確認</string>
+
+    <string name="enter_number">輸入號碼</string>
+    <string name="backspace">退格</string>
+    <string name="select_line">選擇線路</string>
+    <string name="choose_line_title">選擇撥號線路</string>
+    <string name="choose_line_for_number">透過以下線路撥打 %1$s：</string>
+    <string name="no_lines_available">沒有可用的 SIM 卡或 SIP 帳號</string>
+    <string name="section_sim_cards">SIM 卡</string>
+    <string name="section_sip_accounts">SIP 帳號</string>
+    <string name="call_via_line">透過 %1$s</string>
+    <string name="emergency_override_hint">緊急號碼 — 將透過行動網路撥打</string>
+
+    <string name="route_error_title">已封鎖通話（嚴格模式）</string>
+    <string name="route_err_empty_number">請輸入電話號碼或 SIP 位址。</string>
+    <string name="route_err_no_line">未選擇通話線路。請先選擇 SIM 卡或 SIP 帳號。</string>
+    <string name="route_err_sim_unavailable">所選 SIM「%1$s」無法使用或已移除。已取消通話，不切換線路。</string>
+    <string name="route_err_sim_permission">缺少 SIM 通話所需的 CALL_PHONE 權限。</string>
+    <string name="route_err_sip_missing">所選 SIP 帳號已不存在。已取消通話，不改用 SIM。</string>
+    <string name="route_err_sip_disabled">SIP 帳號「%1$s」已停用。已取消通話，不改用 SIM。</string>
+    <string name="route_err_sip_offline">SIP 帳號「%1$s」未上線（%2$s）。已取消通話，絕不改用 SIM。</string>
+    <string name="route_err_sip_busy">目前已有進行中的 SIP 通話。</string>
+    <string name="route_err_sip_engine">SIP 引擎無法發起通話，不會改用 SIM。</string>
+    <string name="route_err_cellular_failed">透過 Android Telecom 撥打 SIM 電話失敗。</string>
+
+    <string name="decline">拒接</string>
+    <string name="answer">接聽</string>
+    <string name="hangup">掛斷</string>
+    <string name="mute">靜音</string>
+    <string name="keypad">鍵盤</string>
+    <string name="hold">保留</string>
+    <string name="resume">繼續</string>
+    <string name="swap">切換</string>
+    <string name="merge">合併</string>
+    <string name="audio">音訊</string>
+    <string name="audio_route_title">選擇音訊輸出</string>
+    <string name="audio_earpiece">聽筒</string>
+    <string name="audio_speaker">擴音</string>
+    <string name="audio_bluetooth">藍牙</string>
+    <string name="audio_headset">耳機</string>
+    <string name="conference_call">多方通話（%1$d）</string>
+
+    <string name="phase_dialing">撥號中…</string>
+    <string name="phase_ringing">響鈴中…</string>
+    <string name="phase_incoming">來電</string>
+    <string name="phase_connecting">連線中…</string>
+    <string name="phase_active">通話中</string>
+    <string name="phase_on_hold">保留中</string>
+    <string name="phase_disconnecting">結束中…</string>
+    <string name="phase_ended">通話結束</string>
+
+    <string name="reg_unregistered">離線</string>
+    <string name="reg_registering">註冊中…</string>
+    <string name="reg_registered">在線</string>
+    <string name="reg_error">錯誤</string>
+
+    <string name="provider_local_name">本地 PBX / 區域網路</string>
+    <string name="provider_local_desc">Asterisk、FreePBX、3CX 或本地 SIP 伺服器</string>
+    <string name="provider_zadarma_name">Zadarma</string>
+    <string name="provider_zadarma_desc">Zadarma 雲端 PBX 與 SIP</string>
+    <string name="provider_custom_name">自訂 SIP</string>
+    <string name="provider_custom_desc">手動設定伺服器、連接埠與代理伺服器</string>
+
+    <string name="settings_title">線路與設定</string>
+    <string name="settings_subtitle">SIM 卡、SIP 帳號、嚴格路由、外觀</string>
+    <string name="sim_rename_title">重新命名 SIM 卡</string>
+    <string name="sim_rename_hint">自訂名稱（例如：個人 / 工作）</string>
+    <string name="sim_none_detected">未偵測到使用中的 SIM 卡（請授予電話權限）</string>
+    <string name="rename">重新命名</string>
+
+    <string name="routing_section_title">嚴格通話路由</string>
+    <string name="emergency_sim_title">緊急號碼（112、911）一律透過 SIM</string>
+    <string name="emergency_sim_subtitle">一律將緊急號碼導向行動網路。僅限本地 PBX 內線用途時關閉。</string>
+    <string name="emergency_disable_warning_title">停用緊急號碼強制使用 SIM？</string>
+    <string name="emergency_disable_warning_body">停用後，112 與 911 將嚴格依照所選線路（包含 SIP / 本地 PBX）撥打，不會自動切換至行動網路緊急通話。</string>
+
+    <string name="tap_behavior_title">點擊清單項目的行為</string>
+    <string name="tap_behavior_smart">智慧（最近通話用原線路，聯絡人用所選線路）</string>
+    <string name="tap_behavior_selected">一律使用目前選擇的線路</string>
+    <string name="tap_behavior_ask">每次撥打前都詢問線路</string>
+
+    <string name="appearance_section_title">外觀與音訊</string>
+    <string name="theme_title">主題</string>
+    <string name="theme_system">系統</string>
+    <string name="theme_light">淺色</string>
+    <string name="theme_dark">深色</string>
+    <string name="theme_oled">OLED 純黑</string>
+    <string name="dynamic_color_title">Material You 動態色彩</string>
+    <string name="dynamic_color_subtitle">採用桌布強調色（Android 12+）</string>
+
+    <string name="custom_ringback_title">自訂等待鈴聲</string>
+    <string name="custom_ringback_subtitle">撥號等待時播放自選音訊檔案</string>
+    <string name="custom_ringback_pick">音訊檔案：%1$s</string>
+    <string name="custom_ringback_none">尚未選擇（點擊選擇音訊）</string>
+    <string name="custom_ringback_saved">已儲存等待鈴聲：%1$s</string>
+    <string name="custom_ringback_failed">無法載入音訊檔案</string>
+
+    <string name="auto_start_title">開機背景啟動 SIP</string>
+    <string name="auto_start_subtitle">開機時自動註冊 SIP</string>
+    <string name="glyph_title">Nothing Glyph 整合</string>
+    <string name="glyph_subtitle">來電時啟用專屬 Glyph 燈效與震動</string>
+
+    <string name="accounts_empty">尚未設定 SIP 帳號。\n點擊「新增」開始設定。</string>
+    <string name="new_account_title">新增 SIP 帳號</string>
+    <string name="edit_account_title">編輯 SIP 帳號</string>
+    <string name="provider_label">供應商</string>
+    <string name="account_name_hint">標籤（例如：辦公室 / Zadarma）</string>
+    <string name="username_hint">SIP ID / 分機</string>
+    <string name="password_hint">密碼</string>
+    <string name="server_hint">伺服器 / IP</string>
+    <string name="port_hint">連接埠</string>
+    <string name="transport_label">傳輸協定</string>
+    <string name="auth_user_hint">驗證使用者名稱（若不同）</string>
+    <string name="outbound_proxy_hint">外撥代理伺服器（選填）</string>
+
+    <string name="notif_no_accounts">無啟用的 SIP 帳號</string>
+    <string name="notif_all_online">SIP 上線（%1$d/%2$d）</string>
+    <string name="notif_partial_online">SIP 已連線：%1$d / %2$d</string>
+    <string name="notif_missed_call">未接來電（%1$s）：%2$s</string>
+    <string name="notif_answer">接聽</string>
+    <string name="notif_decline">拒接</string>
+    <string name="notif_hangup">掛斷</string>
+
+    <string name="faq_title">常見問題與隱私</string>
+    <string name="faq_q1">NovaDialer 會收集遙測或需要 GMS 嗎？</string>
+    <string name="faq_a1">不會。NovaDialer 100% 無遙測、無分析追蹤，也不需要 Google Mobile Services（GMS）。</string>
+    <string name="faq_q2">嚴格路由如何避免撥錯線路？</string>
+    <string name="faq_a2">Fail-closed 設計的 CallRouter 絕不會靜默從 SIP 切換到 SIM 或更換其他 SIM 卡。</string>
+    <string name="faq_q3">SIP 密碼如何儲存？</string>
+    <string name="faq_a3">憑證透過 AndroidKeyStore（AES-256-GCM）加密儲存在本機，絕不離開裝置。</string>
+    <string name="faq_q4">SIM 與 SIP 如何並存？</string>
+    <string name="faq_a4">NovaDialer 透過系統 InCallService 處理 GSM/VoLTE/CDMA，並獨立執行 Self-Managed ConnectionService + Linphone 處理 SIP。</string>
+    <string name="faq_q5">自訂等待鈴聲、Nothing Glyph 與 OLED 純黑如何運作？</string>
+    <string name="faq_a5">自訂等待鈴聲會在撥號時播放本機音訊；Nothing Glyph 免外部 SDK 即可在 Nothing Phone 觸發燈效；OLED 純黑使用真實 #000000 背景並保留 Material You 強調色。</string>
+    <string name="faq_q6">NovaDialer 使用了哪些開源元件與技術堆疊？</string>
+    <string name="faq_a6">採用 Kotlin、Jetpack Compose（Material 3 / Material You）、AndroidX、完全移除 Firebase/GMS 的 Linphone SDK（liblinphone, GPLv3）、Android Telecom（InCallService + Self-Managed ConnectionService）與 AndroidKeyStore AES-256-GCM。結合開源 Fossify Phone 與 LibreDial 理念 — 100% Telemetry Free。</string>
+</resources>

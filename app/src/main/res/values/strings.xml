@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaDialer</string>
+
+    <!-- Notification Channels -->
+    <string name="channel_sip_status">SIP Registration</string>
+    <string name="channel_incoming_calls">Incoming Calls</string>
+    <string name="channel_ongoing_calls">Active Calls</string>
+    <string name="channel_essential_missed">Missed &amp; Essential Calls</string>
+
+    <!-- Tabs & Search -->
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_recents">Recents</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="search_hint">Search contacts &amp; numbers</string>
+    <string name="clear_search">Clear</string>
+    <string name="lines_badge">Lines</string>
+    <string name="sip_badge">SIP</string>
+    <string name="sim_badge">SIM</string>
+    <string name="dialpad_desc">Dialpad</string>
+    <string name="active_call_banner">Active call: %1$s</string>
+    <string name="return_to_call">Return</string>
+
+    <!-- Default dialer banner -->
+    <string name="default_dialer_title">Set NovaDialer as default phone app</string>
+    <string name="default_dialer_subtitle">Required for native GSM/SIM calls and the Pixel call screen</string>
+    <string name="set_default">Set default</string>
+    <string name="default_dialer_active">Default phone app is active</string>
+
+    <!-- Filters & Lists -->
+    <string name="filter_all">All</string>
+    <string name="filter_sim">SIM</string>
+    <string name="filter_sip">SIP</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
+    <string name="favorites_empty">Add frequent numbers or PBX extensions\nfor one-tap calling</string>
+    <string name="recents_empty">Call history is empty</string>
+    <string name="clear_sip_logs">Clear SIP</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="call">Call</string>
+    <string name="contacts_permission_msg">Allow Contacts &amp; Phone permissions for SIM calls and call history</string>
+    <string name="allow">Allow</string>
+    <string name="contacts_empty">No contacts found</string>
+    <string name="add_favorite_title">Add to favorites</string>
+    <string name="favorite_name_hint">Name (e.g. Office / 101)</string>
+    <string name="favorite_number_hint">Number or SIP URI</string>
+    <string name="favorite_line_optional">Pin line (optional)</string>
+    <string name="line_any_default">Follow tap behavior setting</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="reset">Reset</string>
+    <string name="confirm">Confirm</string>
+
+    <!-- Dialpad & Line Picker -->
+    <string name="enter_number">Enter number</string>
+    <string name="backspace">Backspace</string>
+    <string name="select_line">Select line</string>
+    <string name="choose_line_title">Choose line to call</string>
+    <string name="choose_line_for_number">Call %1$s via:</string>
+    <string name="no_lines_available">No SIM cards or SIP accounts available</string>
+    <string name="section_sim_cards">SIM Cards</string>
+    <string name="section_sip_accounts">SIP Accounts</string>
+    <string name="call_via_line">Call via %1$s</string>
+    <string name="emergency_override_hint">Emergency number — will dial via cellular</string>
+
+    <!-- Strict Routing Errors -->
+    <string name="route_error_title">Call blocked (Strict routing)</string>
+    <string name="route_err_empty_number">Enter a phone number or SIP address.</string>
+    <string name="route_err_no_line">No calling line is selected. Choose a SIM card or SIP account first.</string>
+    <string name="route_err_sim_unavailable">Selected SIM “%1$s” is unavailable or removed. Call was cancelled instead of switching lines.</string>
+    <string name="route_err_sim_permission">Missing CALL_PHONE permission for SIM calls.</string>
+    <string name="route_err_sip_missing">Selected SIP account no longer exists. Call was cancelled instead of falling back to SIM.</string>
+    <string name="route_err_sip_disabled">SIP account “%1$s” is disabled. Call was cancelled instead of falling back to SIM.</string>
+    <string name="route_err_sip_offline">SIP account “%1$s” is not online (%2$s). Call was cancelled and will NOT fall back to SIM.</string>
+    <string name="route_err_sip_busy">Another call is already active on SIP.</string>
+    <string name="route_err_sip_engine">SIP engine failed to place the call. Call was cancelled and will NOT fall back to SIM.</string>
+    <string name="route_err_cellular_failed">Failed to place SIM call via Android Telecom.</string>
+
+    <!-- InCall -->
+    <string name="decline">Decline</string>
+    <string name="answer">Answer</string>
+    <string name="hangup">End call</string>
+    <string name="mute">Mute</string>
+    <string name="keypad">Keypad</string>
+    <string name="hold">Hold</string>
+    <string name="resume">Resume</string>
+    <string name="swap">Swap</string>
+    <string name="merge">Merge</string>
+    <string name="audio">Audio</string>
+    <string name="audio_route_title">Choose audio output</string>
+    <string name="audio_earpiece">Phone</string>
+    <string name="audio_speaker">Speaker</string>
+    <string name="audio_bluetooth">Bluetooth</string>
+    <string name="audio_headset">Headset</string>
+    <string name="conference_call">Conference (%1$d)</string>
+
+    <!-- Call Phases -->
+    <string name="phase_dialing">Calling…</string>
+    <string name="phase_ringing">Ringing…</string>
+    <string name="phase_incoming">Incoming call</string>
+    <string name="phase_connecting">Connecting…</string>
+    <string name="phase_active">In call</string>
+    <string name="phase_on_hold">On hold</string>
+    <string name="phase_disconnecting">Ending…</string>
+    <string name="phase_ended">Call ended</string>
+
+    <!-- Registration States -->
+    <string name="reg_unregistered">Offline</string>
+    <string name="reg_registering">Registering…</string>
+    <string name="reg_registered">Online</string>
+    <string name="reg_error">Error</string>
+
+    <!-- Providers -->
+    <string name="provider_local_name">Local PBX / LAN</string>
+    <string name="provider_local_desc">Asterisk, FreePBX, 3CX or local SIP server</string>
+    <string name="provider_zadarma_name">Zadarma</string>
+    <string name="provider_zadarma_desc">Zadarma Cloud PBX &amp; SIP</string>
+    <string name="provider_custom_name">Custom SIP</string>
+    <string name="provider_custom_desc">Manual server, port and proxy setup</string>
+
+    <!-- Lines & Settings Sheet -->
+    <string name="settings_title">Lines &amp; Settings</string>
+    <string name="settings_subtitle">SIM cards, SIP accounts, strict routing, appearance</string>
+    <string name="sim_rename_title">Rename SIM card</string>
+    <string name="sim_rename_hint">Custom name (e.g. Personal / Work)</string>
+    <string name="sim_none_detected">No active SIM cards detected (grant Phone permission if needed)</string>
+    <string name="rename">Rename</string>
+
+    <string name="routing_section_title">Strict Call Routing</string>
+    <string name="emergency_sim_title">Force emergency numbers via SIM</string>
+    <string name="emergency_sim_subtitle">Always route 112/911 to cellular. Turn off only for local PBX extensions.</string>
+    <string name="emergency_disable_warning_title">Disable forced SIM for emergency numbers?</string>
+    <string name="emergency_disable_warning_body">When disabled, numbers like 112 or 911 will strictly follow your selected line (including SIP/local PBX) and will NOT automatically switch to cellular emergency calling. Continue only if your local PBX uses these numbers.</string>
+
+    <string name="tap_behavior_title">List tap behavior</string>
+    <string name="tap_behavior_smart">Smart (Recents: same line, Contacts: selected)</string>
+    <string name="tap_behavior_selected">Always use currently selected line</string>
+    <string name="tap_behavior_ask">Always ask which line to use</string>
+
+    <string name="appearance_section_title">Appearance &amp; Audio</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_oled">OLED Pitch Black</string>
+    <string name="dynamic_color_title">Material You dynamic colors</string>
+    <string name="dynamic_color_subtitle">Use wallpaper accent palette (Android 12+)</string>
+
+    <string name="custom_ringback_title">Custom ringback tone</string>
+    <string name="custom_ringback_subtitle">Play your own audio file while dialing</string>
+    <string name="custom_ringback_pick">Audio file: %1$s</string>
+    <string name="custom_ringback_none">Not selected (tap to pick audio)</string>
+    <string name="custom_ringback_saved">Custom ringback saved: %1$s</string>
+    <string name="custom_ringback_failed">Could not load audio file</string>
+
+    <string name="auto_start_title">Start SIP in background</string>
+    <string name="auto_start_subtitle">Register SIP automatically on boot</string>
+    <string name="glyph_title">Nothing Glyph integration</string>
+    <string name="glyph_subtitle">Custom Glyph/pulse patterns for incoming calls</string>
+
+    <string name="accounts_empty">No SIP accounts configured.\nTap Add to set up SIP.</string>
+    <string name="new_account_title">New SIP Account</string>
+    <string name="edit_account_title">Edit SIP Account</string>
+    <string name="provider_label">Provider</string>
+    <string name="account_name_hint">Label (e.g. Office / Zadarma)</string>
+    <string name="username_hint">SIP ID / Extension</string>
+    <string name="password_hint">Password</string>
+    <string name="server_hint">Server / IP</string>
+    <string name="port_hint">Port</string>
+    <string name="transport_label">Transport</string>
+    <string name="auth_user_hint">Auth User (if different)</string>
+    <string name="outbound_proxy_hint">Outbound Proxy (optional)</string>
+
+    <!-- Notifications -->
+    <string name="notif_no_accounts">No active SIP accounts</string>
+    <string name="notif_all_online">SIP Online (%1$d/%2$d)</string>
+    <string name="notif_partial_online">SIP Connected: %1$d of %2$d</string>
+    <string name="notif_missed_call">Missed %1$s call: %2$s</string>
+    <string name="notif_answer">Answer</string>
+    <string name="notif_decline">Decline</string>
+    <string name="notif_hangup">Hang up</string>
+
+    <!-- FAQ -->
+    <string name="faq_title">FAQ &amp; Privacy</string>
+    <string name="faq_q1">Does NovaDialer collect telemetry or require GMS?</string>
+    <string name="faq_a1">No. NovaDialer is 100% telemetry-free with zero analytics, crash trackers, or Google Mobile Services (GMS). Cellular calls go through Android Telecom and SIP traffic goes directly to your SIP server.</string>
+    <string name="faq_q2">How does strict line routing prevent wrong-line calls?</string>
+    <string name="faq_a2">NovaDialer uses a fail-closed CallRouter: it never silently falls back from SIP to SIM or from one SIM to another. If your chosen SIP account is offline or a SIM is removed, the call is strictly blocked with an explanation.</string>
+    <string name="faq_q3">How are SIP passwords stored?</string>
+    <string name="faq_a3">SIP credentials are encrypted locally using AndroidKeyStore (AES-256-GCM) and never leave your device.</string>
+    <string name="faq_q4">How do SIM + SIP calls coexist?</string>
+    <string name="faq_a4">NovaDialer registers as your default phone app (InCallService) for GSM/VoLTE/VoWiFi/CDMA and runs a separate Self-Managed ConnectionService + Linphone engine for SIP, with strict isolation between both stacks.</string>
+    <string name="faq_q5">How do Custom Ringback, Nothing Glyph, and OLED Black work?</string>
+    <string name="faq_a5">Custom Ringback plays your chosen local audio file during dialing via USAGE_VOICE_COMMUNICATION. Nothing Glyph triggers custom pulse patterns on Nothing Phone without external SDKs. OLED Pitch Black sets true #000000 surfaces while preserving Material You dynamic accents.</string>
+    <string name="faq_q6">What open-source components and stack does NovaDialer use?</string>
+    <string name="faq_a6">Built with Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX (Core, Lifecycle, Activity, Navigation, Coroutines), Linphone SDK (liblinphone, GPLv3) for SIP/RTP (Opus, G.722, PCMU/PCMA, AEC) with Firebase/GMS stripped, Android Telecom (InCallService &amp; Self-Managed ConnectionService), and AndroidKeyStore AES-256-GCM. Combines ideas from open-source Fossify Phone and LibreDial — 100% Telemetry Free, zero ads, zero tracking, allowBackup disabled.</string>
+</resources>

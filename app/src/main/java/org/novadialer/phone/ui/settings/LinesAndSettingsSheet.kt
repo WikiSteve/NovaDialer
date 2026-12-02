@@ -1,0 +1,1044 @@
+package org.novadialer.phone.ui.settings
+
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.StateFlow
+import org.novadialer.phone.R
+import org.novadialer.phone.data.AppSettings
+import org.novadialer.phone.model.AccountStatus
+import org.novadialer.phone.model.CallLineId
+import org.novadialer.phone.model.ListTapBehavior
+import org.novadialer.phone.model.ProviderPreset
+import org.novadialer.phone.model.RegistrationState
+import org.novadialer.phone.model.SimLineDescriptor
+import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipTransport
+import org.novadialer.phone.model.ThemeMode
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LinesAndSettingsSheet(
+    sims: List<SimLineDescriptor>,
+    sipAccounts: List<SipAccount>,
+    statuses: Map<String, AccountStatus>,
+    sipLogsFlow: StateFlow<List<String>>,
+    settings: AppSettings,
+    isDefaultDialer: Boolean,
+    onRequestDefaultDialer: () -> Unit,
+    onRenameSim: (CallLineId.Sim, String) -> Unit,
+    onSaveSipAccount: (SipAccount) -> Unit,
+    onDeleteSipAccount: (String) -> Unit,
+    onToggleSipAccount: (SipAccount, Boolean) -> Unit,
+    onReconnectAllSip: () -> Unit,
+    onSetForceEmergencyViaSim: (Boolean) -> Unit,
+    onSetListTapBehavior: (ListTapBehavior) -> Unit,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetDynamicColor: (Boolean) -> Unit,
+    onSetCustomRingbackEnabled: (Boolean) -> Unit,
+    onPickCustomRingback: (Uri) -> Result<String>,
+    onResetCustomRingback: () -> Unit,
+    onSetAutoStartSip: (Boolean) -> Unit,
+    onSetGlyphEnabled: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var renamingSim by remember { mutableStateOf<SimLineDescriptor?>(null) }
+    var editingSip by remember { mutableStateOf<SipAccount?>(null) }
+    var isCreatingSip by remember { mutableStateOf(false) }
+    var showEmergencyConfirm by remember { mutableStateOf(false) }
+    var showSipLogs by remember { mutableStateOf(false) }
+    var showFaq by remember { mutableStateOf(false) }
+
+    val audioPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            onPickCustomRingback(uri)
+                .onSuccess { name ->
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.custom_ringback_saved, name),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                .onFailure {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.custom_ringback_failed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        // LazyColumn eliminates nested-scroll jank and lazily composes SIM/SIP cards & logs
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp)
+        ) {
+            // Header
+            item(key = "header", contentType = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { showFaq = true }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = stringResource(R.string.faq_title)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+
+            // Default Phone App status card
+            item(key = "default_dialer", contentType = "banner") {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isDefaultDialer) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isDefaultDialer) Icons.Rounded.CheckCircle else Icons.Rounded.PhoneAndroid,
+                            contentDescription = null,
+                            tint = if (isDefaultDialer) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = if (isDefaultDialer) {
+                                    stringResource(R.string.default_dialer_active)
+                                } else {
+                                    stringResource(R.string.default_dialer_title)
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (!isDefaultDialer) {
+                                Text(
+                                    text = stringResource(R.string.default_dialer_subtitle),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                        if (!isDefaultDialer) {
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = onRequestDefaultDialer) {
+                                Text(stringResource(R.string.set_default))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+
+            // ================= SIM CARDS =================
+            item(key = "sim_header", contentType = "section_header") {
+                SectionHeader(title = stringResource(R.string.section_sim_cards))
+                Spacer(Modifier.height(8.dp))
+                if (sims.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.sim_none_detected),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    )
+                }
+            }
+
+            items(sims, key = { "sim_${it.id.storageKey}" }, contentType = { "sim_card" }) { sim ->
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.SimCard,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = sim.effectiveLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val sub = buildList {
+                                if (sim.systemLabel.isNotBlank() && sim.systemLabel != sim.effectiveLabel) {
+                                    add(sim.systemLabel)
+                                }
+                                if (sim.phoneNumber.isNotBlank()) add(sim.phoneNumber)
+                                add("SIM ${sim.slotIndex + 1}")
+                            }.joinToString(" • ")
+                            Text(
+                                text = sub,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = { renamingSim = sim }) {
+                            Text(stringResource(R.string.rename))
+                        }
+                    }
+                }
+            }
+
+            // ================= SIP ACCOUNTS =================
+            item(key = "sip_header", contentType = "section_header") {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionHeader(
+                        title = stringResource(R.string.section_sip_accounts),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onReconnectAllSip) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            editingSip = null
+                            isCreatingSip = true
+                        }
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.add))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                if (sipAccounts.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.accounts_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+            }
+
+            items(sipAccounts, key = { "sip_${it.id}" }, contentType = { "sip_card" }) { acc ->
+                val status = statuses[acc.id]
+                val state = status?.state ?: RegistrationState.UNREGISTERED
+                val statusColor = when (state) {
+                    RegistrationState.REGISTERED -> Color(0xFF34A853)
+                    RegistrationState.REGISTERING -> Color(0xFFFBBC04)
+                    RegistrationState.ERROR -> MaterialTheme.colorScheme.error
+                    RegistrationState.UNREGISTERED -> MaterialTheme.colorScheme.outline
+                }
+
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = acc.effectiveLabel,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${acc.username}@${acc.domain}:${acc.port} (${acc.transport.label})",
+                                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Switch(
+                                checked = acc.enabled,
+                                onCheckedChange = { onToggleSipAccount(acc, it) }
+                            )
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val detailText = buildString {
+                                append(stringResource(state.labelRes))
+                                if (!status?.detail.isNullOrBlank()) {
+                                    append(" • ")
+                                    append(status!!.detail)
+                                }
+                            }
+                            Text(
+                                text = detailText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusColor,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            IconButton(
+                                onClick = {
+                                    editingSip = acc
+                                    isCreatingSip = true
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.edit),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { onDeleteSipAccount(acc.id) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= STRICT CALL ROUTING =================
+            item(key = "strict_routing", contentType = "settings_block") {
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(14.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    SectionHeader(title = stringResource(R.string.routing_section_title))
+                }
+                Spacer(Modifier.height(8.dp))
+
+                SettingSwitchRow(
+                    title = stringResource(R.string.emergency_sim_title),
+                    subtitle = stringResource(R.string.emergency_sim_subtitle),
+                    checked = settings.forceEmergencyViaSim,
+                    onCheckedChange = { enable ->
+                        if (enable) onSetForceEmergencyViaSim(true) else showEmergencyConfirm = true
+                    }
+                )
+
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.tap_behavior_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(4.dp))
+
+                val tapOptions = listOf(
+                    ListTapBehavior.SMART_REMEMBER to R.string.tap_behavior_smart,
+                    ListTapBehavior.ALWAYS_SELECTED_LINE to R.string.tap_behavior_selected,
+                    ListTapBehavior.ALWAYS_ASK to R.string.tap_behavior_ask
+                )
+                tapOptions.forEach { (behavior, labelRes) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSetListTapBehavior(behavior) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.listTapBehavior == behavior,
+                            onClick = { onSetListTapBehavior(behavior) }
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
+
+            // ================= APPEARANCE & AUDIO =================
+            item(key = "appearance_audio", contentType = "settings_block") {
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(14.dp))
+
+                SectionHeader(title = stringResource(R.string.appearance_section_title))
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = stringResource(R.string.theme_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val themes = listOf(
+                        ThemeMode.SYSTEM to R.string.theme_system,
+                        ThemeMode.LIGHT to R.string.theme_light,
+                        ThemeMode.DARK to R.string.theme_dark,
+                        ThemeMode.OLED_BLACK to R.string.theme_oled
+                    )
+                    themes.forEach { (mode, labelRes) ->
+                        FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { onSetThemeMode(mode) },
+                            label = { Text(stringResource(labelRes)) }
+                        )
+                    }
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Spacer(Modifier.height(6.dp))
+                    SettingSwitchRow(
+                        title = stringResource(R.string.dynamic_color_title),
+                        subtitle = stringResource(R.string.dynamic_color_subtitle),
+                        checked = settings.dynamicColor,
+                        onCheckedChange = onSetDynamicColor
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                SettingSwitchRow(
+                    title = stringResource(R.string.custom_ringback_title),
+                    subtitle = stringResource(R.string.custom_ringback_subtitle),
+                    checked = settings.customRingbackEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && settings.customRingbackPath.isNullOrBlank()) {
+                            audioPickerLauncher.launch(arrayOf("audio/*"))
+                        } else {
+                            onSetCustomRingbackEnabled(enabled)
+                        }
+                    }
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = settings.customRingbackName?.let {
+                                stringResource(R.string.custom_ringback_pick, it)
+                            } ?: stringResource(R.string.custom_ringback_none),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (!settings.customRingbackPath.isNullOrBlank()) {
+                        TextButton(onClick = onResetCustomRingback) {
+                            Text(stringResource(R.string.reset))
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                SettingSwitchRow(
+                    title = stringResource(R.string.auto_start_title),
+                    subtitle = stringResource(R.string.auto_start_subtitle),
+                    checked = settings.autoStartSipOnBoot,
+                    onCheckedChange = onSetAutoStartSip
+                )
+
+                SettingSwitchRow(
+                    title = stringResource(R.string.glyph_title),
+                    subtitle = stringResource(R.string.glyph_subtitle),
+                    checked = settings.nothingGlyphEnabled,
+                    onCheckedChange = onSetGlyphEnabled
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                // Prominent FAQ, Privacy & Open-Source Stack Card
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showFaq = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.HelpOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.faq_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "100% Telemetry Free • Zero GMS • Open-Source Stack",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { showSipLogs = !showSipLogs }) {
+                    Text(if (showSipLogs) "SIP Log ▲" else "SIP Log ▼")
+                }
+            }
+
+            // Lazy SIP Log panel: subscribes to sipLogsFlow ONLY when expanded
+            if (showSipLogs) {
+                item(key = "sip_log_panel", contentType = "sip_logs") {
+                    SipLogPanel(sipLogsFlow = sipLogsFlow)
+                }
+            }
+        }
+    }
+
+    // SIM Rename Dialog
+    renamingSim?.let { sim ->
+        var text by remember(sim.id) { mutableStateOf(sim.customName) }
+        AlertDialog(
+            onDismissRequest = { renamingSim = null },
+            title = { Text(stringResource(R.string.sim_rename_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = sim.systemLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text(stringResource(R.string.sim_rename_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onRenameSim(sim.id, text)
+                    renamingSim = null
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (sim.customName.isNotBlank()) {
+                        TextButton(onClick = {
+                            onRenameSim(sim.id, "")
+                            renamingSim = null
+                        }) {
+                            Text(stringResource(R.string.reset))
+                        }
+                    }
+                    TextButton(onClick = { renamingSim = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            }
+        )
+    }
+
+    // Strict Emergency Disable Warning Dialog
+    if (showEmergencyConfirm) {
+        AlertDialog(
+            onDismissRequest = { showEmergencyConfirm = false },
+            icon = {
+                Icon(
+                    Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text(stringResource(R.string.emergency_disable_warning_title)) },
+            text = { Text(stringResource(R.string.emergency_disable_warning_body)) },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        onSetForceEmergencyViaSim(false)
+                        showEmergencyConfirm = false
+                    }
+                ) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmergencyConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    // SIP Account Editor Dialog
+    if (isCreatingSip) {
+        SipAccountEditorDialog(
+            existing = editingSip,
+            onSave = { account ->
+                onSaveSipAccount(account)
+                isCreatingSip = false
+                editingSip = null
+            },
+            onDismiss = {
+                isCreatingSip = false
+                editingSip = null
+            }
+        )
+    }
+
+    // FAQ & Privacy Dialog
+    if (showFaq) {
+        AlertDialog(
+            onDismissRequest = { showFaq = false },
+            title = { Text(stringResource(R.string.faq_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    FaqEntry(R.string.faq_q1, R.string.faq_a1)
+                    FaqEntry(R.string.faq_q2, R.string.faq_a2)
+                    FaqEntry(R.string.faq_q3, R.string.faq_a3)
+                    FaqEntry(R.string.faq_q4, R.string.faq_a4)
+                    FaqEntry(R.string.faq_q5, R.string.faq_a5)
+                    FaqEntry(R.string.faq_q6, R.string.faq_a6)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showFaq = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SipLogPanel(sipLogsFlow: StateFlow<List<String>>) {
+    val sipLogs by sipLogsFlow.collectAsState()
+    val lines = remember(sipLogs) { if (sipLogs.isEmpty()) listOf("—") else sipLogs.asReversed() }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            lines.forEach { logLine ->
+                Text(
+                    text = logLine,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun FaqEntry(qRes: Int, aRes: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = stringResource(qRes),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = stringResource(aRes),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun SipAccountEditorDialog(
+    existing: SipAccount?,
+    onSave: (SipAccount) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var preset by remember { mutableStateOf(existing?.preset ?: ProviderPreset.LOCAL_PBX) }
+    var displayName by remember { mutableStateOf(existing?.displayName ?: "") }
+    var username by remember { mutableStateOf(existing?.username ?: "") }
+    var password by remember { mutableStateOf(existing?.password ?: "") }
+    var domain by remember { mutableStateOf(existing?.domain ?: preset.defaultDomain) }
+    var port by remember { mutableStateOf((existing?.port ?: preset.defaultPort).toString()) }
+    var transport by remember { mutableStateOf(existing?.transport ?: preset.defaultTransport) }
+    var authUsername by remember { mutableStateOf(existing?.authUsername ?: "") }
+    var outboundProxy by remember { mutableStateOf(existing?.outboundProxy ?: "") }
+    var showPassword by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (existing == null) R.string.new_account_title else R.string.edit_account_title
+                )
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(stringResource(R.string.provider_label), style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ProviderPreset.entries.forEach { p ->
+                        val chipLabel = if (p.nameRes != null) {
+                            stringResource(p.nameRes)
+                        } else if (p.regionTag.isNotEmpty()) {
+                            "${p.brandName} (${p.regionTag})"
+                        } else {
+                            p.brandName
+                        }
+                        FilterChip(
+                            selected = preset == p,
+                            onClick = {
+                                preset = p
+                                if (p.defaultDomain.isNotEmpty()) domain = p.defaultDomain
+                                port = p.defaultPort.toString()
+                                transport = p.defaultTransport
+                                if (displayName.isBlank() && p != ProviderPreset.CUSTOM) {
+                                    displayName = p.brandName
+                                }
+                            },
+                            label = { Text(chipLabel, maxLines = 1) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it },
+                    label = { Text(stringResource(R.string.account_name_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text(stringResource(R.string.username_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.password_hint)) },
+                    singleLine = true,
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = domain,
+                        onValueChange = { domain = it },
+                        label = { Text(stringResource(R.string.server_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(2f)
+                    )
+                    OutlinedTextField(
+                        value = port,
+                        onValueChange = { port = it.filter { ch -> ch in '0'..'9' } },
+                        label = { Text(stringResource(R.string.port_hint)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text(stringResource(R.string.transport_label), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SipTransport.entries.forEach { t ->
+                        FilterChip(
+                            selected = transport == t,
+                            onClick = {
+                                transport = t
+                                if (port == "5060" || port == "5061") port = t.defaultPort.toString()
+                            },
+                            label = { Text(t.label) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = authUsername,
+                    onValueChange = { authUsername = it },
+                    label = { Text(stringResource(R.string.auth_user_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = outboundProxy,
+                    onValueChange = { outboundProxy = it },
+                    label = { Text(stringResource(R.string.outbound_proxy_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            val valid = username.isNotBlank() && domain.isNotBlank()
+            Button(
+                enabled = valid,
+                onClick = {
+                    val parsedPort = port.toIntOrNull()?.coerceIn(1, 65535) ?: transport.defaultPort
+                    val acc = (existing ?: SipAccount(
+                        displayName = "",
+                        username = "",
+                        password = "",
+                        domain = ""
+                    )).copy(
+                        displayName = displayName.trim().ifBlank { domain.trim() },
+                        username = username.trim(),
+                        authUsername = authUsername.trim(),
+                        password = password,
+                        domain = domain.trim(),
+                        port = parsedPort,
+                        outboundProxy = outboundProxy.trim(),
+                        transport = transport,
+                        preset = preset
+                    )
+                    onSave(acc)
+                }
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaDialer</string>
+
+    <!-- Каналы уведомлений -->
+    <string name="channel_sip_status">SIP Регистрация</string>
+    <string name="channel_incoming_calls">Входящие звонки</string>
+    <string name="channel_ongoing_calls">Активные звонки</string>
+    <string name="channel_essential_missed">Пропущенные и Essential</string>
+
+    <!-- Вкладки и поиск -->
+    <string name="tab_favorites">Избранное</string>
+    <string name="tab_recents">Недавние</string>
+    <string name="tab_contacts">Контакты</string>
+    <string name="search_hint">Поиск контактов и номеров</string>
+    <string name="clear_search">Очистить</string>
+    <string name="lines_badge">Линии</string>
+    <string name="sip_badge">SIP</string>
+    <string name="sim_badge">SIM</string>
+    <string name="dialpad_desc">Набор номера</string>
+    <string name="active_call_banner">Активный вызов: %1$s</string>
+    <string name="return_to_call">Вернуться</string>
+
+    <!-- Баннер звонилки по умолчанию -->
+    <string name="default_dialer_title">Сделать NovaDialer телефоном по умолчанию</string>
+    <string name="default_dialer_subtitle">Нужно для звонков через SIM и единого экрана вызова Pixel</string>
+    <string name="set_default">Выбрать</string>
+    <string name="default_dialer_active">Установлено телефоном по умолчанию</string>
+
+    <!-- Фильтры и списки -->
+    <string name="filter_all">Все</string>
+    <string name="filter_sim">SIM</string>
+    <string name="filter_sip">SIP</string>
+    <string name="speed_dial">Быстрый набор</string>
+    <string name="add">Добавить</string>
+    <string name="remove">Удалить</string>
+    <string name="favorites_empty">Добавьте частые номера или добавочные АТС\nдля вызова в одно касание</string>
+    <string name="recents_empty">История вызовов пуста</string>
+    <string name="clear_sip_logs">Очистить SIP</string>
+    <string name="add_to_favorites">В избранное</string>
+    <string name="call">Позвонить</string>
+    <string name="contacts_permission_msg">Разрешите доступ к контактам и журналу для SIM-звонков и истории</string>
+    <string name="allow">Разрешить</string>
+    <string name="contacts_empty">Контакты не найдены</string>
+    <string name="add_favorite_title">Добавить в избранное</string>
+    <string name="favorite_name_hint">Имя (напр. Офис / 101)</string>
+    <string name="favorite_number_hint">Номер или SIP URI</string>
+    <string name="favorite_line_optional">Закрепить линию (опционально)</string>
+    <string name="line_any_default">По настройке поведения тапа</string>
+    <string name="cancel">Отмена</string>
+    <string name="close">Закрыть</string>
+    <string name="save">Сохранить</string>
+    <string name="edit">Редактировать</string>
+    <string name="delete">Удалить</string>
+    <string name="reset">Сбросить</string>
+    <string name="confirm">Подтвердить</string>
+
+    <!-- Набор номера и выбор линии -->
+    <string name="enter_number">Введите номер</string>
+    <string name="backspace">Стереть</string>
+    <string name="select_line">Выберите линию</string>
+    <string name="choose_line_title">Выберите линию для вызова</string>
+    <string name="choose_line_for_number">Позвонить %1$s через:</string>
+    <string name="no_lines_available">Нет доступных SIM-карт и SIP-аккаунтов</string>
+    <string name="section_sim_cards">SIM-карты</string>
+    <string name="section_sip_accounts">SIP-аккаунты</string>
+    <string name="call_via_line">Через %1$s</string>
+    <string name="emergency_override_hint">Экстренный номер — вызов пойдёт через сотовую сеть</string>
+
+    <!-- Строгие ошибки маршрутизации -->
+    <string name="route_error_title">Вызов отменён (строгий режим)</string>
+    <string name="route_err_empty_number">Введите номер телефона или SIP-адрес.</string>
+    <string name="route_err_no_line">Не выбрана линия вызова. Сначала выберите SIM-карту или SIP-аккаунт.</string>
+    <string name="route_err_sim_unavailable">Выбранная SIM «%1$s» недоступна или извлечена. Вызов отменён — автопереключения на другую линию нет.</string>
+    <string name="route_err_sim_permission">Нет разрешения на совершение звонков через SIM (CALL_PHONE).</string>
+    <string name="route_err_sip_missing">Выбранный SIP-аккаунт удалён. Вызов отменён и НЕ переключится на SIM.</string>
+    <string name="route_err_sip_disabled">SIP-аккаунт «%1$s» отключён. Вызов отменён и НЕ переключится на SIM.</string>
+    <string name="route_err_sip_offline">SIP-аккаунт «%1$s» не в сети (%2$s). Вызов отменён и НЕ пойдёт через SIM.</string>
+    <string name="route_err_sip_busy">Уже идёт активный SIP-вызов.</string>
+    <string name="route_err_sip_engine">SIP-движку не удалось начать вызов. Вызов отменён и НЕ пойдёт через SIM.</string>
+    <string name="route_err_cellular_failed">Не удалось выполнить звонок через SIM в Android Telecom.</string>
+
+    <!-- Экран вызова -->
+    <string name="decline">Отклонить</string>
+    <string name="answer">Ответить</string>
+    <string name="hangup">Завершить</string>
+    <string name="mute">Микрофон</string>
+    <string name="keypad">Клавиатура</string>
+    <string name="hold">Удержание</string>
+    <string name="resume">Продолжить</string>
+    <string name="swap">Переключить</string>
+    <string name="merge">Объединить</string>
+    <string name="audio">Звук</string>
+    <string name="audio_route_title">Выбор аудиовыхода</string>
+    <string name="audio_earpiece">Телефон</string>
+    <string name="audio_speaker">Динамик</string>
+    <string name="audio_bluetooth">Bluetooth</string>
+    <string name="audio_headset">Гарнитура</string>
+    <string name="conference_call">Конференция (%1$d)</string>
+
+    <!-- Фазы вызова -->
+    <string name="phase_dialing">Вызов…</string>
+    <string name="phase_ringing">Гудки…</string>
+    <string name="phase_incoming">Входящий звонок</string>
+    <string name="phase_connecting">Соединение…</string>
+    <string name="phase_active">Идёт разговор</string>
+    <string name="phase_on_hold">На удержании</string>
+    <string name="phase_disconnecting">Завершение…</string>
+    <string name="phase_ended">Вызов завершён</string>
+
+    <!-- Статус регистрации SIP -->
+    <string name="reg_unregistered">Отключён</string>
+    <string name="reg_registering">Регистрация…</string>
+    <string name="reg_registered">В сети</string>
+    <string name="reg_error">Ошибка</string>
+
+    <!-- Провайдеры -->
+    <string name="provider_local_name">Локальная АТС / LAN</string>
+    <string name="provider_local_desc">Asterisk, FreePBX, 3CX или локальный SIP-сервер</string>
+    <string name="provider_zadarma_name">Zadarma</string>
+    <string name="provider_zadarma_desc">Облачная АТС и SIP-телефония Zadarma</string>
+    <string name="provider_custom_name">Другой SIP</string>
+    <string name="provider_custom_desc">Ручная настройка сервера, порта и прокси</string>
+
+    <!-- Линии и настройки -->
+    <string name="settings_title">Линии и настройки</string>
+    <string name="settings_subtitle">SIM-карты, SIP-аккаунты, строгая маршрутизация, тема</string>
+    <string name="sim_rename_title">Переименовать SIM-карту</string>
+    <string name="sim_rename_hint">Своё название (напр. Личная / Рабочая)</string>
+    <string name="sim_none_detected">Активные SIM-карты не найдены (выдайте разрешение «Телефон»)</string>
+    <string name="rename">Переименовать</string>
+
+    <string name="routing_section_title">Строгая маршрутизация вызовов</string>
+    <string name="emergency_sim_title">Экстренные номера (112, 911) всегда через SIM</string>
+    <string name="emergency_sim_subtitle">Направлять 112/911 в сотовую сеть. Отключайте только для локальной АТС.</string>
+    <string name="emergency_disable_warning_title">Отключить принудительный SIM для экстренных номеров?</string>
+    <string name="emergency_disable_warning_body">После отключения номера 112, 911 и аналогичные будут звонить СТРОГО через выбранную линию (включая SIP / локальную АТС) и НЕ будут автоматически переключаться на сотовую сеть. Подтвердите, если это нужно для вашей АТС.</string>
+
+    <string name="tap_behavior_title">Выбор линии при нажатии в списках</string>
+    <string name="tap_behavior_smart">Умный (Недавние — та же линия, Контакты — выбранная)</string>
+    <string name="tap_behavior_selected">Всегда звонить текущей выбранной линией</string>
+    <string name="tap_behavior_ask">Всегда спрашивать, с какой линии звонить</string>
+
+    <string name="appearance_section_title">Внешний вид и звук</string>
+    <string name="theme_title">Тема оформления</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_oled">OLED Чёрная</string>
+    <string name="dynamic_color_title">Динамические цвета Material You</string>
+    <string name="dynamic_color_subtitle">Акценты из обоев системы (Android 12+)</string>
+
+    <string name="custom_ringback_title">Свои гудки при вызове</string>
+    <string name="custom_ringback_subtitle">Проигрывать выбранный аудиофайл во время дозвона</string>
+    <string name="custom_ringback_pick">Аудиофайл: %1$s</string>
+    <string name="custom_ringback_none">Не выбран (нажмите для выбора аудио)</string>
+    <string name="custom_ringback_saved">Свои гудки сохранены: %1$s</string>
+    <string name="custom_ringback_failed">Не удалось открыть аудиофайл</string>
+
+    <string name="auto_start_title">Автозапуск SIP в фоне</string>
+    <string name="auto_start_subtitle">Подключать SIP при включении устройства</string>
+    <string name="glyph_title">Интеграция с Nothing Glyph</string>
+    <string name="glyph_subtitle">Особая индикация глифами и вибро при входящих</string>
+
+    <string name="accounts_empty">Нет подключённых SIP-аккаунтов.\nНажмите «Добавить» для настройки SIP.</string>
+    <string name="new_account_title">Новый SIP-аккаунт</string>
+    <string name="edit_account_title">Настройка SIP-аккаунта</string>
+    <string name="provider_label">Провайдер</string>
+    <string name="account_name_hint">Название (напр. Офис / Zadarma)</string>
+    <string name="username_hint">SIP ID / Внутренний номер</string>
+    <string name="password_hint">Пароль</string>
+    <string name="server_hint">Сервер / IP</string>
+    <string name="port_hint">Порт</string>
+    <string name="transport_label">Транспорт</string>
+    <string name="auth_user_hint">Auth User (если отличается)</string>
+    <string name="outbound_proxy_hint">Outbound Proxy (опционально)</string>
+
+    <!-- Уведомления -->
+    <string name="notif_no_accounts">Нет активных SIP-аккаунтов</string>
+    <string name="notif_all_online">SIP в сети (%1$d/%2$d)</string>
+    <string name="notif_partial_online">SIP подключено: %1$d из %2$d</string>
+    <string name="notif_missed_call">Пропущенный (%1$s): %2$s</string>
+    <string name="notif_answer">Ответить</string>
+    <string name="notif_decline">Отклонить</string>
+    <string name="notif_hangup">Завершить</string>
+
+    <!-- FAQ -->
+    <string name="faq_title">FAQ и приватность</string>
+    <string name="faq_q1">Собирает ли NovaDialer телеметрию и нужен ли GMS?</string>
+    <string name="faq_a1">Нет. В NovaDialer полностью отсутствует телеметрия, аналитика, трекеры сбоев и Google Mobile Services (GMS). Сотовые звонки идут через системный Android Telecom, а SIP-трафик — напрямую на ваш SIP-сервер.</string>
+    <string name="faq_q2">Как строгая маршрутизация защищает от звонка не с той линии?</string>
+    <string name="faq_a2">NovaDialer использует fail-closed маршрутизатор CallRouter: он никогда не делает молчаливого фолбэка с SIP на SIM или с одной SIM на другую. Если выбранный SIP-аккаунт не в сети или SIM извлечена — вызов строго отменяется с объяснением причины.</string>
+    <string name="faq_q3">Как хранятся пароли от SIP-аккаунтов?</string>
+    <string name="faq_a3">Учётные данные SIP шифруются локально через AndroidKeyStore (AES-256-GCM) и никогда не покидают устройство.</string>
+    <string name="faq_q4">Как работают вместе SIM и SIP?</string>
+    <string name="faq_a4">NovaDialer выступает системным телефоном (InCallService) для GSM/VoLTE/VoWiFi/CDMA и параллельно запускает изолированный Self-Managed ConnectionService + движок Linphone для SIP.</string>
+    <string name="faq_q5">Как работают свои гудки, Nothing Glyph и OLED Чёрная тема?</string>
+    <string name="faq_a5">Свои гудки проигрывают выбранный локальный аудиофайл во время дозвона (USAGE_VOICE_COMMUNICATION). Nothing Glyph запускает фирменные паттерны на Nothing Phone без сторонних SDK. Тема OLED Pitch Black использует истинный #000000 с сохранением акцентов Material You.</string>
+    <string name="faq_q6">Какие технологии и открытые компоненты используются в NovaDialer?</string>
+    <string name="faq_a6">Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX (Core, Lifecycle, Activity, Navigation, Coroutines), Linphone SDK (liblinphone, GPLv3) для SIP/RTP (Opus, G.722, PCMU/PCMA, эхоподавление) с полностью вырезанными Firebase/GMS, Android Telecom (InCallService + Self-Managed ConnectionService) и AndroidKeyStore AES-256-GCM. Объединяет идеи open-source Fossify Phone и LibreDial — 100% Telemetry Free, без рекламы, трекеров и облачных бэкапов (allowBackup=false).</string>
+</resources>

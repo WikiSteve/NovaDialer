@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaDialer</string>
+
+    <string name="channel_sip_status">تسجيل SIP</string>
+    <string name="channel_incoming_calls">المكالمات الواردة</string>
+    <string name="channel_ongoing_calls">المكالمات النشطة</string>
+    <string name="channel_essential_missed">الفائتة و Essential</string>
+
+    <string name="tab_favorites">المفضلة</string>
+    <string name="tab_recents">الأخيرة</string>
+    <string name="tab_contacts">جهات الاتصال</string>
+    <string name="search_hint">البحث في جهات الاتصال والأرقام</string>
+    <string name="clear_search">مسح</string>
+    <string name="lines_badge">الخطوط</string>
+    <string name="sip_badge">SIP</string>
+    <string name="sim_badge">SIM</string>
+    <string name="dialpad_desc">لوحة الاتصال</string>
+    <string name="active_call_banner">مكالمة نشطة: %1$s</string>
+    <string name="return_to_call">العودة</string>
+
+    <string name="default_dialer_title">تعيين NovaDialer كتطبيق الهاتف الافتراضي</string>
+    <string name="default_dialer_subtitle">مطلوب لمكالمات GSM/SIM وشاشة مكالمات Pixel</string>
+    <string name="set_default">تعيين</string>
+    <string name="default_dialer_active">تطبيق الهاتف الافتراضي مفعّل</string>
+
+    <string name="filter_all">الكل</string>
+    <string name="filter_sim">SIM</string>
+    <string name="filter_sip">SIP</string>
+    <string name="speed_dial">الاتصال السريع</string>
+    <string name="add">إضافة</string>
+    <string name="remove">إزالة</string>
+    <string name="favorites_empty">أضف الأرقام المتكررة أو التحويلات الداخلية\nللاتصال بلمسة واحدة</string>
+    <string name="recents_empty">سجل المكالمات فارغ</string>
+    <string name="clear_sip_logs">مسح SIP</string>
+    <string name="add_to_favorites">إضافة للمفضلة</string>
+    <string name="call">اتصال</string>
+    <string name="contacts_permission_msg">اسمح بالوصول لجهات الاتصال والهاتف لمكالمات SIM والسجل</string>
+    <string name="allow">سماح</string>
+    <string name="contacts_empty">لم يتم العثور على جهات اتصال</string>
+    <string name="add_favorite_title">إضافة إلى المفضلة</string>
+    <string name="favorite_name_hint">الاسم (مثل: المكتب / 101)</string>
+    <string name="favorite_number_hint">الرقم أو عنوان SIP URI</string>
+    <string name="favorite_line_optional">تثبيت خط (اختياري)</string>
+    <string name="line_any_default">حسب إعداد النقر</string>
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+    <string name="save">حفظ</string>
+    <string name="edit">تعديل</string>
+    <string name="delete">حذف</string>
+    <string name="reset">إعادة تعيين</string>
+    <string name="confirm">تأكيد</string>
+
+    <string name="enter_number">أدخل الرقم</string>
+    <string name="backspace">حذف</string>
+    <string name="select_line">اختر الخط</string>
+    <string name="choose_line_title">اختر خط الاتصال</string>
+    <string name="choose_line_for_number">الاتصال بـ %1$s عبر:</string>
+    <string name="no_lines_available">لا توجد شرائح SIM أو حسابات SIP متاحة</string>
+    <string name="section_sim_cards">شرائح SIM</string>
+    <string name="section_sip_accounts">حسابات SIP</string>
+    <string name="call_via_line">عبر %1$s</string>
+    <string name="emergency_override_hint">رقم طوارئ — سيتم الاتصال عبر الشبكة الخلوية</string>
+
+    <string name="route_error_title">تم حظر المكالمة (الوضع الصارم)</string>
+    <string name="route_err_empty_number">أدخل رقم هاتف أو عنوان SIP.</string>
+    <string name="route_err_no_line">لم يتم اختيار خط اتصال. اختر SIM أو SIP أولاً.</string>
+    <string name="route_err_sim_unavailable">شريحة SIM «%1$s» غير متاحة. تم إلغاء المكالمة دون تبديل الخط.</string>
+    <string name="route_err_sim_permission">إذن CALL_PHONE غير ممنوح لمكالمات SIM.</string>
+    <string name="route_err_sip_missing">حساب SIP المختار لم يعد موجوداً. لن يتم التحويل إلى SIM.</string>
+    <string name="route_err_sip_disabled">حساب SIP «%1$s» معطّل. لن يتم التحويل إلى SIM.</string>
+    <string name="route_err_sip_offline">حساب SIP «%1$s» غير متصل (%2$s). تم إلغاء المكالمة ولن تتحول إلى SIM.</string>
+    <string name="route_err_sip_busy">توجد مكالمة SIP نشطة بالفعل.</string>
+    <string name="route_err_sip_engine">فشل محرك SIP في بدء المكالمة ولن يتحول إلى SIM.</string>
+    <string name="route_err_cellular_failed">فشل إجراء مكالمة SIM عبر Android Telecom.</string>
+
+    <string name="decline">رفض</string>
+    <string name="answer">رد</string>
+    <string name="hangup">إنهاء</string>
+    <string name="mute">كتم</string>
+    <string name="keypad">لوحة الأرقام</string>
+    <string name="hold">تعليق</string>
+    <string name="resume">استئناف</string>
+    <string name="swap">تبديل</string>
+    <string name="merge">دمج</string>
+    <string name="audio">الصوت</string>
+    <string name="audio_route_title">اختر مخرج الصوت</string>
+    <string name="audio_earpiece">الهاتف</string>
+    <string name="audio_speaker">مكبر الصوت</string>
+    <string name="audio_bluetooth">بلوتوث</string>
+    <string name="audio_headset">سماعة</string>
+    <string name="conference_call">مكالمة جماعية (%1$d)</string>
+
+    <string name="phase_dialing">جارٍ الاتصال…</string>
+    <string name="phase_ringing">يرن…</string>
+    <string name="phase_incoming">مكالمة واردة</string>
+    <string name="phase_connecting">جارٍ التوصيل…</string>
+    <string name="phase_active">قيد المكالمة</string>
+    <string name="phase_on_hold">معلّقة</string>
+    <string name="phase_disconnecting">جارٍ الإنهاء…</string>
+    <string name="phase_ended">انتهت المكالمة</string>
+
+    <string name="reg_unregistered">غير متصل</string>
+    <string name="reg_registering">جارٍ التسجيل…</string>
+    <string name="reg_registered">متصل</string>
+    <string name="reg_error">خطأ</string>
+
+    <string name="provider_local_name">بدالة محلية / LAN</string>
+    <string name="provider_local_desc">Asterisk أو FreePBX أو 3CX أو خادم SIP محلي</string>
+    <string name="provider_zadarma_name">Zadarma</string>
+    <string name="provider_zadarma_desc">بدالة سحابية و SIP من Zadarma</string>
+    <string name="provider_custom_name">SIP مخصص</string>
+    <string name="provider_custom_desc">إعداد يدوي للخادم والمنفذ والوكيل</string>
+
+    <string name="settings_title">الخطوط والإعدادات</string>
+    <string name="settings_subtitle">شرائح SIM، حسابات SIP، التوجيه الصارم، المظهر</string>
+    <string name="sim_rename_title">إعادة تسمية شريحة SIM</string>
+    <string name="sim_rename_hint">اسم مخصص (مثل: شخصي / عمل)</string>
+    <string name="sim_none_detected">لم يتم اكتشاف شرائح SIM نشطة (امنح إذن الهاتف)</string>
+    <string name="rename">تسمية</string>
+
+    <string name="routing_section_title">توجيه المكالمات الصارم</string>
+    <string name="emergency_sim_title">أرقام الطوارئ (112، 911) دائماً عبر SIM</string>
+    <string name="emergency_sim_subtitle">توجيه الطوارئ دائماً للشبكة الخلوية. أوقفه فقط للبدالة المحلية.</string>
+    <string name="emergency_disable_warning_title">إيقاف فرض SIM لأرقام الطوارئ؟</string>
+    <string name="emergency_disable_warning_body">عند الإيقاف، ستتبع أرقام 112 و 911 الخط المختار بصرامة (بما في ذلك SIP / البدالة المحلية) ولن تتحول تلقائياً لطوارئ الشبكة الخلوية.</string>
+
+    <string name="tap_behavior_title">سلوك النقر في القوائم</string>
+    <string name="tap_behavior_smart">ذكي (الأخيرة: نفس الخط، جهات الاتصال: الخط المختار)</string>
+    <string name="tap_behavior_selected">استخدام الخط المختار حالياً دائماً</string>
+    <string name="tap_behavior_ask">السؤال دائماً قبل الاتصال</string>
+
+    <string name="appearance_section_title">المظهر والصوت</string>
+    <string name="theme_title">السمة</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_oled">أسود نقي OLED</string>
+    <string name="dynamic_color_title">ألوان Material You الديناميكية</string>
+    <string name="dynamic_color_subtitle">استخدام ألوان الخلفية (Android 12+)</string>
+
+    <string name="custom_ringback_title">نغمة انتظار مخصصة</string>
+    <string name="custom_ringback_subtitle">تشغيل ملف صوتي خاص بك أثناء الاتصال</string>
+    <string name="custom_ringback_pick">ملف الصوت: %1$s</string>
+    <string name="custom_ringback_none">غير محدد (انقر لاختيار ملف صوتي)</string>
+    <string name="custom_ringback_saved">تم حفظ النغمة: %1$s</string>
+    <string name="custom_ringback_failed">تعذر تحميل الملف الصوتي</string>
+
+    <string name="auto_start_title">تشغيل SIP في الخلفية عند البدء</string>
+    <string name="auto_start_subtitle">تسجيل SIP تلقائياً بعد تشغيل الجهاز</string>
+    <string name="glyph_title">تكامل Nothing Glyph</string>
+    <string name="glyph_subtitle">أنماط إضاءة واهتزاز مخصصة للمكالمات الواردة</string>
+
+    <string name="accounts_empty">لا توجد حسابات SIP مهيأة.\nاضغط إضافة للبدء.</string>
+    <string name="new_account_title">حساب SIP جديد</string>
+    <string name="edit_account_title">تعديل حساب SIP</string>
+    <string name="provider_label">المزود</string>
+    <string name="account_name_hint">التسمية (مثل: المكتب / Zadarma)</string>
+    <string name="username_hint">معرف SIP / التحويلة</string>
+    <string name="password_hint">كلمة المرور</string>
+    <string name="server_hint">الخادم / IP</string>
+    <string name="port_hint">المنفذ</string>
+    <string name="transport_label">البروتوكول</string>
+    <string name="auth_user_hint">مستخدم المصادقة (إن اختلف)</string>
+    <string name="outbound_proxy_hint">وكيل الصادر (اختياري)</string>
+
+    <string name="notif_no_accounts">لا توجد حسابات SIP نشطة</string>
+    <string name="notif_all_online">SIP متصل (%1$d/%2$d)</string>
+    <string name="notif_partial_online">SIP متصل: %1$d من %2$d</string>
+    <string name="notif_missed_call">مكالمة فائتة (%1$s): %2$s</string>
+    <string name="notif_answer">رد</string>
+    <string name="notif_decline">رفض</string>
+    <string name="notif_hangup">إنهاء</string>
+
+    <string name="faq_title">الأسئلة الشائعة والخصوصية</string>
+    <string name="faq_q1">هل يجمع NovaDialer بيانات تتبع أو يتطلب GMS؟</string>
+    <string name="faq_a1">لا. التطبيق خالٍ 100% من التتبع والتحليلات وخدمات Google Mobile Services (GMS).</string>
+    <string name="faq_q2">كيف يمنع التوجيه الصارم الاتصال بالخط الخطأ؟</string>
+    <string name="faq_a2">يعمل CallRouter بنظام Fail-Closed ولا يحول أبداً بصمت من SIP إلى SIM أو بين الشرائح.</string>
+    <string name="faq_q3">كيف تُحفظ كلمات مرور SIP؟</string>
+    <string name="faq_a3">يتم تشفير البيانات محلياً عبر AndroidKeyStore (AES-256-GCM) ولا تغادر جهازك أبداً.</string>
+    <string name="faq_q4">كيف يعمل SIM و SIP معاً؟</string>
+    <string name="faq_a4">يعمل NovaDialer كهاتف افتراضي (InCallService) لمكالمات GSM/VoLTE/CDMA مع ConnectionService معزول + Linphone لمكالمات SIP.</string>
+    <string name="faq_q5">كيف تعمل النغمة المخصصة و Nothing Glyph ووضع OLED الأسود النقي؟</string>
+    <string name="faq_a5">تُشغّل النغمة المخصصة ملفك الصوتي المحلي أثناء الاتصال. يعمل Nothing Glyph على هواتف Nothing دون مكتبات خارجية. يستخدم OLED لوناً أسود حقيقياً #000000 مع ألوان Material You.</string>
+    <string name="faq_q6">ما هي المكونات والتقنيات مفتوحة المصدر المستخدمة في NovaDialer؟</string>
+    <string name="faq_a6">مبني باستخدام Kotlin و Jetpack Compose (Material 3 / Material You) و AndroidX و Linphone SDK (liblinphone, GPLv3) بدون Firebase/GMS و Android Telecom (InCallService و Self-Managed ConnectionService) و AndroidKeyStore AES-256-GCM. يجمع أفكار Fossify Phone و LibreDial — خالٍ 100% من التتبع (Telemetry Free).</string>
+</resources>

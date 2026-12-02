@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NovaDialer</string>
+
+    <string name="channel_sip_status">SIP-Registrierung</string>
+    <string name="channel_incoming_calls">Eingehende Anrufe</string>
+    <string name="channel_ongoing_calls">Aktive Anrufe</string>
+    <string name="channel_essential_missed">Verpasste &amp; Essential-Anrufe</string>
+
+    <string name="tab_favorites">Favoriten</string>
+    <string name="tab_recents">Anrufliste</string>
+    <string name="tab_contacts">Kontakte</string>
+    <string name="search_hint">Kontakte &amp; Nummern suchen</string>
+    <string name="clear_search">Löschen</string>
+    <string name="lines_badge">Leitungen</string>
+    <string name="sip_badge">SIP</string>
+    <string name="sim_badge">SIM</string>
+    <string name="dialpad_desc">Ziffernblock</string>
+    <string name="active_call_banner">Aktiver Anruf: %1$s</string>
+    <string name="return_to_call">Zurück</string>
+
+    <string name="default_dialer_title">NovaDialer als Standard-Telefon-App festlegen</string>
+    <string name="default_dialer_subtitle">Erforderlich für GSM/SIM-Anrufe und den Pixel-Anrufbildschirm</string>
+    <string name="set_default">Festlegen</string>
+    <string name="default_dialer_active">Als Standard-Telefon-App aktiv</string>
+
+    <string name="filter_all">Alle</string>
+    <string name="filter_sim">SIM</string>
+    <string name="filter_sip">SIP</string>
+    <string name="speed_dial">Kurzwahl</string>
+    <string name="add">Hinzufügen</string>
+    <string name="remove">Entfernen</string>
+    <string name="favorites_empty">Häufige Nummern oder Nebenstellen\nfür Schnellwahl hinzufügen</string>
+    <string name="recents_empty">Anrufliste ist leer</string>
+    <string name="clear_sip_logs">SIP leeren</string>
+    <string name="add_to_favorites">Zu Favoriten</string>
+    <string name="call">Anrufen</string>
+    <string name="contacts_permission_msg">Zugriff auf Kontakte &amp; Telefon für SIM-Anrufe und Verlauf erlauben</string>
+    <string name="allow">Erlauben</string>
+    <string name="contacts_empty">Keine Kontakte gefunden</string>
+    <string name="add_favorite_title">Zu Favoriten hinzufügen</string>
+    <string name="favorite_name_hint">Name (z. B. Büro / 101)</string>
+    <string name="favorite_number_hint">Nummer oder SIP-URI</string>
+    <string name="favorite_line_optional">Leitung fixieren (optional)</string>
+    <string name="line_any_default">Tipp-Verhalten-Einstellung folgen</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="close">Schließen</string>
+    <string name="save">Speichern</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="delete">Löschen</string>
+    <string name="reset">Zurücksetzen</string>
+    <string name="confirm">Bestätigen</string>
+
+    <string name="enter_number">Nummer eingeben</string>
+    <string name="backspace">Löschen</string>
+    <string name="select_line">Leitung wählen</string>
+    <string name="choose_line_title">Leitung für Anruf wählen</string>
+    <string name="choose_line_for_number">%1$s anrufen über:</string>
+    <string name="no_lines_available">Keine SIM-Karten oder SIP-Konten verfügbar</string>
+    <string name="section_sim_cards">SIM-Karten</string>
+    <string name="section_sip_accounts">SIP-Konten</string>
+    <string name="call_via_line">Über %1$s</string>
+    <string name="emergency_override_hint">Notrufnummer — wird über Mobilfunk gewählt</string>
+
+    <string name="route_error_title">Anruf blockiert (Strikter Modus)</string>
+    <string name="route_err_empty_number">Bitte Telefonnummer oder SIP-Adresse eingeben.</string>
+    <string name="route_err_no_line">Keine Leitung ausgewählt. Bitte zuerst SIM oder SIP wählen.</string>
+    <string name="route_err_sim_unavailable">Gewählte SIM „%1$s“ ist nicht verfügbar. Anruf abgebrochen, kein Leitungswechsel.</string>
+    <string name="route_err_sim_permission">Berechtigung CALL_PHONE für SIM-Anrufe fehlt.</string>
+    <string name="route_err_sip_missing">Gewähltes SIP-Konto existiert nicht mehr. Kein Fallback auf SIM.</string>
+    <string name="route_err_sip_disabled">SIP-Konto „%1$s“ ist deaktiviert. Kein Fallback auf SIM.</string>
+    <string name="route_err_sip_offline">SIP-Konto „%1$s“ ist offline (%2$s). Anruf abgebrochen — KEIN Fallback auf SIM.</string>
+    <string name="route_err_sip_busy">Es läuft bereits ein aktiver SIP-Anruf.</string>
+    <string name="route_err_sip_engine">SIP-Engine konnte den Anruf nicht starten. KEIN Fallback auf SIM.</string>
+    <string name="route_err_cellular_failed">SIM-Anruf über Android Telecom fehlgeschlagen.</string>
+
+    <string name="decline">Ablehnen</string>
+    <string name="answer">Annehmen</string>
+    <string name="hangup">Auflegen</string>
+    <string name="mute">Stumm</string>
+    <string name="keypad">Tastatur</string>
+    <string name="hold">Halten</string>
+    <string name="resume">Fortsetzen</string>
+    <string name="swap">Wechseln</string>
+    <string name="merge">Konferenz</string>
+    <string name="audio">Audio</string>
+    <string name="audio_route_title">Audioausgabe wählen</string>
+    <string name="audio_earpiece">Telefon</string>
+    <string name="audio_speaker">Lautsprecher</string>
+    <string name="audio_bluetooth">Bluetooth</string>
+    <string name="audio_headset">Headset</string>
+    <string name="conference_call">Konferenz (%1$d)</string>
+
+    <string name="phase_dialing">Wählt…</string>
+    <string name="phase_ringing">Klingelt…</string>
+    <string name="phase_incoming">Eingehender Anruf</string>
+    <string name="phase_connecting">Verbindet…</string>
+    <string name="phase_active">Im Gespräch</string>
+    <string name="phase_on_hold">Gehalten</string>
+    <string name="phase_disconnecting">Wird beendet…</string>
+    <string name="phase_ended">Anruf beendet</string>
+
+    <string name="reg_unregistered">Offline</string>
+    <string name="reg_registering">Registriert…</string>
+    <string name="reg_registered">Online</string>
+    <string name="reg_error">Fehler</string>
+
+    <string name="provider_local_name">Lokale TK-Anlage / LAN</string>
+    <string name="provider_local_desc">Asterisk, FreePBX, 3CX oder lokaler SIP-Server</string>
+    <string name="provider_zadarma_name">Zadarma</string>
+    <string name="provider_zadarma_desc">Zadarma Cloud-PBX &amp; SIP</string>
+    <string name="provider_custom_name">Benutzerdefinierter SIP</string>
+    <string name="provider_custom_desc">Manuelle Einrichtung von Server, Port &amp; Proxy</string>
+
+    <string name="settings_title">Leitungen &amp; Einstellungen</string>
+    <string name="settings_subtitle">SIM-Karten, SIP-Konten, striktes Routing, Design</string>
+    <string name="sim_rename_title">SIM-Karte umbenennen</string>
+    <string name="sim_rename_hint">Eigener Name (z. B. Privat / Arbeit)</string>
+    <string name="sim_none_detected">Keine aktiven SIM-Karten erkannt (Telefonberechtigung erteilen)</string>
+    <string name="rename">Umbenennen</string>
+
+    <string name="routing_section_title">Striktes Anruf-Routing</string>
+    <string name="emergency_sim_title">Notrufnummern (112, 911) immer über SIM</string>
+    <string name="emergency_sim_subtitle">112/911 immer über Mobilfunk. Nur für lokale TK-Anlagen deaktivieren.</string>
+    <string name="emergency_disable_warning_title">Erzwungene SIM für Notrufe deaktivieren?</string>
+    <string name="emergency_disable_warning_body">Wenn deaktiviert, folgen 112/911 strikt der gewählten Leitung (inkl. SIP/lokaler PBX) und wechseln NICHT automatisch zum Mobilfunk-Notruf.</string>
+
+    <string name="tap_behavior_title">Leitungswahl beim Tippen in Listen</string>
+    <string name="tap_behavior_smart">Intelligent (Verlauf: gleiche Leitung, Kontakte: gewählte)</string>
+    <string name="tap_behavior_selected">Immer aktuell gewählte Leitung nutzen</string>
+    <string name="tap_behavior_ask">Vor dem Anruf immer fragen</string>
+
+    <string name="appearance_section_title">Design &amp; Audio</string>
+    <string name="theme_title">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="theme_oled">OLED Tiefschwarz</string>
+    <string name="dynamic_color_title">Material You dynamische Farben</string>
+    <string name="dynamic_color_subtitle">Akzentfarben aus dem Hintergrundbild (Android 12+)</string>
+
+    <string name="custom_ringback_title">Eigener Freizeichenton</string>
+    <string name="custom_ringback_subtitle">Eigene Audiodatei während des Wählens abspielen</string>
+    <string name="custom_ringback_pick">Audiodatei: %1$s</string>
+    <string name="custom_ringback_none">Nicht gewählt (tippen zum Auswählen)</string>
+    <string name="custom_ringback_saved">Freizeichenton gespeichert: %1$s</string>
+    <string name="custom_ringback_failed">Audiodatei konnte nicht geladen werden</string>
+
+    <string name="auto_start_title">SIP im Hintergrund starten</string>
+    <string name="auto_start_subtitle">SIP beim Systemstart automatisch registrieren</string>
+    <string name="glyph_title">Nothing Glyph-Integration</string>
+    <string name="glyph_subtitle">Eigene Glyph-/Vibrationsmuster bei eingehenden Anrufen</string>
+
+    <string name="accounts_empty">Keine SIP-Konten eingerichtet.\nTippen Sie auf Hinzufügen.</string>
+    <string name="new_account_title">Neues SIP-Konto</string>
+    <string name="edit_account_title">SIP-Konto bearbeiten</string>
+    <string name="provider_label">Anbieter</string>
+    <string name="account_name_hint">Bezeichnung (z. B. Büro / Zadarma)</string>
+    <string name="username_hint">SIP-ID / Nebenstelle</string>
+    <string name="password_hint">Passwort</string>
+    <string name="server_hint">Server / IP</string>
+    <string name="port_hint">Port</string>
+    <string name="transport_label">Transport</string>
+    <string name="auth_user_hint">Auth-Benutzer (falls abweichend)</string>
+    <string name="outbound_proxy_hint">Outbound Proxy (optional)</string>
+
+    <string name="notif_no_accounts">Keine aktiven SIP-Konten</string>
+    <string name="notif_all_online">SIP Online (%1$d/%2$d)</string>
+    <string name="notif_partial_online">SIP verbunden: %1$d von %2$d</string>
+    <string name="notif_missed_call">Verpasster Anruf (%1$s): %2$s</string>
+    <string name="notif_answer">Annehmen</string>
+    <string name="notif_decline">Ablehnen</string>
+    <string name="notif_hangup">Auflegen</string>
+
+    <string name="faq_title">FAQ &amp; Datenschutz</string>
+    <string name="faq_q1">Sammelt NovaDialer Telemetrie oder benötigt es GMS?</string>
+    <string name="faq_a1">Nein. NovaDialer ist 100% telemetriefrei ohne Analytics, Tracker oder Google Mobile Services (GMS).</string>
+    <string name="faq_q2">Wie verhindert striktes Routing falsche Leitungen?</string>
+    <string name="faq_a2">Der Fail-Closed CallRouter macht niemals einen stillen Fallback von SIP auf SIM oder zwischen SIM-Karten.</string>
+    <string name="faq_q3">Wie werden SIP-Passwörter gespeichert?</string>
+    <string name="faq_a3">Zugangsdaten werden lokal via AndroidKeyStore (AES-256-GCM) verschlüsselt und verlassen das Gerät nie.</string>
+    <string name="faq_q4">Wie arbeiten SIM und SIP zusammen?</string>
+    <string name="faq_a4">NovaDialer fungiert als Standard-Telefon-App (InCallService) für GSM/VoLTE/CDMA und nutzt parallel einen isolierten Self-Managed ConnectionService + Linphone für SIP.</string>
+    <string name="faq_q5">Wie funktionieren eigener Freizeichenton, Nothing Glyph und OLED Schwarz?</string>
+    <string name="faq_a5">Der eigene Freizeichenton spielt Ihre lokale Audiodatei beim Wählen ab. Nothing Glyph nutzt native Muster auf Nothing Phones ohne externe SDKs. OLED Tiefschwarz verwendet echtes #000000 mit Material You Akzenten.</string>
+    <string name="faq_q6">Welche Open-Source-Komponenten nutzt NovaDialer?</string>
+    <string name="faq_a6">Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX, Linphone SDK (liblinphone, GPLv3) für SIP/RTP ohne Firebase/GMS, Android Telecom (InCallService &amp; Self-Managed ConnectionService) und AndroidKeyStore AES-256-GCM. Inspiriert von Open-Source Fossify Phone &amp; LibreDial — 100% Telemetry Free.</string>
+</resources>
