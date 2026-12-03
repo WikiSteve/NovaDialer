@@ -2,18 +2,123 @@ package tsbridge
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net"
 	"strings"
 	"sync"
 
 	"tailscale.com/ipn"
+	"tailscale.com/net/netmon"
 	"tailscale.com/tsnet"
 )
 
-// StatusCallback is implemented on the Android/Kotlin side to receive live Tailscale state updates.
+// StatusCallback is implemented on the Android/Kotlin side to receive live Tailscale state updates
+// and provide network interfaces via ConnectivityManager (bypassing Android 11+ netlink SELinux restrictions).
 type StatusCallback interface {
 	OnStateChanged(state string, ip string, loginURL string, detail string)
 	OnLog(line string)
+	GetInterfacesJson() string
+}
+
+type androidIfaceDTO struct {
+	Name      string   `json:"name"`
+	Index     int      `json:"index"`
+	MTU       int      `json:"mtu"`
+	Up        bool     `json:"up"`
+	Loopback  bool     `json:"loopback"`
+	IsDefault bool     `json:"isDefault"`
+	Addrs     []string `json:"addrs"`
+}
+
+func registerAndroidInterfaceGetter() {
+	netmon.RegisterInterfaceGetter(func() ([]netmon.Interface, error) {
+		mu.Lock()
+		cb := callback
+		mu.Unlock()
+
+		var dtos []androidIfaceDTO
+		if cb != nil {
+			raw := strings.TrimSpace(cb.GetInterfacesJson())
+			if raw != "" {
+				_ = json.Unmarshal([]byte(raw), &dtos)
+			}
+		}
+
+		var out []netmon.Interface
+		for i, d := range dtos {
+			name := strings.TrimSpace(d.Name)
+			if name == "" {
+				continue
+			}
+			idx := d.Index
+			if idx <= 0 {
+				idx = i + 1
+			}
+			mtu := d.MTU
+			if mtu <= 0 {
+				mtu = 1500
+			}
+			flags := net.FlagMulticast | net.FlagBroadcast
+			if d.Up {
+				flags |= net.FlagUp
+			}
+			if d.Loopback {
+				flags |= net.FlagLoopback
+			}
+			var addrs []net.Addr
+			for _, cidr := range d.Addrs {
+				ip, ipNet, err := net.ParseCIDR(strings.TrimSpace(cidr))
+				if err != nil {
+					if parsed := net.ParseIP(strings.TrimSpace(cidr)); parsed != nil {
+						bits := 32
+						if parsed.To4() == nil {
+							bits = 128
+						}
+						addrs = append(addrs, &net.IPNet{IP: parsed, Mask: net.CIDRMask(bits, bits)})
+					}
+					continue
+				}
+				addrs = append(addrs, &net.IPNet{IP: ip, Mask: ipNet.Mask})
+			}
+			if d.IsDefault {
+				setAndroidDefaultRouteInterface(name)
+			}
+			out = append(out, netmon.Interface{
+				Interface: &net.Interface{
+					Index: idx,
+					MTU:   mtu,
+					Name:  name,
+					Flags: flags,
+				},
+				AltAddrs: addrs,
+			})
+		}
+
+		// Always ensure loopback exists so netmon never sees a completely empty interface table
+		hasLoopback := false
+		for _, iface := range out {
+			if iface.IsLoopback() {
+				hasLoopback = true
+				break
+			}
+		}
+		if !hasLoopback {
+			out = append(out, netmon.Interface{
+				Interface: &net.Interface{
+					Index: len(out) + 1,
+					MTU:   65536,
+					Name:  "lo",
+					Flags: net.FlagUp | net.FlagLoopback,
+				},
+				AltAddrs: []net.Addr{
+					&net.IPNet{IP: net.IPv4(127, 0, 0, 1), Mask: net.CIDRMask(8, 32)},
+				},
+			})
+		}
+
+		return out, nil
+	})
 }
 
 var (
@@ -67,6 +172,7 @@ func Start(stateDir, hostname, authKey, controlURL string, cb StatusCallback) er
 	emitState()
 	emitLog("Starting embedded userspace Tailscale (tsnet)...")
 
+	registerAndroidInterfaceGetter()
 	go runServerLoop(ctx, srv)
 	return nil
 }

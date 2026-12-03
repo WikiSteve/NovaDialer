@@ -2,7 +2,9 @@ package org.novadialer.phone.network
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Immutable
@@ -13,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import org.novadialer.phone.data.SettingsRepository
 import org.novadialer.phone.data.SipAccountRepository
 import org.novadialer.tsbridge.StatusCallback
@@ -94,6 +98,47 @@ class EmbeddedTailscaleManager(
                 mainHandler.post { onLog("[tsnet] $line") }
             }
         }
+
+        override fun getInterfacesJson(): String = collectAndroidInterfacesJson()
+    }
+
+    private fun collectAndroidInterfacesJson(): String {
+        val arr = JSONArray()
+        val seenNames = HashSet<String>()
+        var nextIndex = 1
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching
+            val activeNet = cm.activeNetwork
+            val networks = buildList {
+                if (activeNet != null) add(activeNet)
+                @Suppress("DEPRECATION")
+                cm.allNetworks.forEach { n -> if (n != activeNet) add(n) }
+            }
+            for (network in networks) {
+                val lp = cm.getLinkProperties(network) ?: continue
+                val ifName = lp.interfaceName?.trim().orEmpty()
+                if (ifName.isEmpty() || !seenNames.add(ifName)) continue
+                val addrsArr = JSONArray()
+                lp.linkAddresses.forEach { la ->
+                    val hostAddr = la.address?.hostAddress?.substringBefore('%') ?: return@forEach
+                    addrsArr.put("$hostAddr/${la.prefixLength}")
+                }
+                val mtu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && lp.mtu > 0) lp.mtu else 1500
+                arr.put(
+                    JSONObject().apply {
+                        put("name", ifName)
+                        put("index", nextIndex++)
+                        put("mtu", mtu)
+                        put("up", true)
+                        put("loopback", ifName == "lo")
+                        put("isDefault", network == activeNet)
+                        put("addrs", addrsArr)
+                    }
+                )
+            }
+        }
+        return arr.toString()
     }
 
     fun startIfEnabled() {
