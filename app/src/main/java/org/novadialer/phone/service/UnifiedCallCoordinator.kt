@@ -33,6 +33,7 @@ import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.VoipMessageStatus
 import org.novadialer.phone.model.VoipMessageTransport
+import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.model.AvailableLinesSnapshot
 import org.novadialer.phone.model.CallDirection
 import org.novadialer.phone.model.CallLineId
@@ -571,7 +572,7 @@ class UnifiedCallCoordinator(
                     embeddedTailscaleRelayProvider(host, acc.port, acc.transport.name)
                 },
                 onTransportRecovery = { acc ->
-                    if (acc.useEmbeddedTailscale) {
+                    if (acc.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(acc.domain)) {
                         onEmbeddedTailscaleRebind()
                     }
                 }

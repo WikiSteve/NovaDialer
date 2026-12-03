@@ -332,7 +332,9 @@ class LinphoneEngine(
         (accounts.keys - wanted.keys).toList().forEach { removeAccount(it) }
 
         wanted.values.forEach { acc ->
-            val relayPort = if (acc.useEmbeddedTailscale) embeddedTailscaleRelayProvider(acc) else null
+            val useTsnet = acc.useEmbeddedTailscale ||
+                (TailscaleMonitor.isTailscaleAddress(acc.domain) && embeddedTailscaleRelayProvider(acc) != null)
+            val relayPort = if (useTsnet) embeddedTailscaleRelayProvider(acc) else null
             if (acc.useEmbeddedTailscale && (relayPort == null || relayPort <= 0)) {
                 removeAccount(acc.id)
                 listener.onRegistrationChanged(
@@ -379,8 +381,12 @@ class LinphoneEngine(
         if (failedIds.isNotEmpty()) {
             log("App resumed — recovering ${failedIds.size} failed SIP account(s)")
             failedIds.forEach { id ->
+                consecutive503Failures.remove(id)
+                cancelRecovery(id)
                 accountMeta[id]?.let { meta ->
-                    if (meta.useEmbeddedTailscale) onTransportRecovery(meta)
+                    if (meta.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(meta.domain)) {
+                        onTransportRecovery(meta)
+                    }
                 }
             }
             core.refreshRegisters()
@@ -468,11 +474,13 @@ class LinphoneEngine(
 
     private fun scheduleTransientRecovery(id: String, code: Int) {
         val meta = accountMeta[id] ?: return
+        // Never double-schedule or burn through attempts when liblinphone emits multiple Failed callbacks in one burst
+        if (recoveryRunnables.containsKey(id)) return
+
         val attempt = (consecutive503Failures[id] ?: 0) + 1
         consecutive503Failures[id] = attempt
         if (attempt > MAX_AUTO_RECOVERY_ATTEMPTS) return
 
-        cancelRecovery(id)
         val delayMs = RECOVERY_BACKOFF_MS[(attempt - 1).coerceAtMost(RECOVERY_BACKOFF_MS.lastIndex)]
         log("[${meta.effectiveLabel}] auto-recovering from SIP $code in ${delayMs / 1000}s (attempt $attempt/$MAX_AUTO_RECOVERY_ATTEMPTS)")
 
@@ -485,21 +493,7 @@ class LinphoneEngine(
             if (core.isInBackground) runCatching { core.enterForeground() }
             if (!core.isNetworkReachable) runCatching { core.isNetworkReachable = true }
             onTransportRecovery(currentMeta)
-
-            if (attempt == 1) {
-                runCatching { currentAcc.refreshRegister() }
-            } else {
-                // Re-create the Linphone Account so Belle-SIP opens a clean transport socket/dialog
-                val relayPort = if (currentMeta.useEmbeddedTailscale) embeddedTailscaleRelayProvider(currentMeta) else null
-                if (currentMeta.useEmbeddedTailscale && (relayPort == null || relayPort <= 0)) {
-                    return@Runnable
-                }
-                val sig = signatureOf(currentMeta, relayPort)
-                val savedAttempts = consecutive503Failures[id] ?: attempt
-                removeAccount(id)
-                consecutive503Failures[id] = savedAttempts
-                addAccount(currentMeta, sig, relayPort)
-            }
+            runCatching { currentAcc.refreshRegister() }
         }
         recoveryRunnables[id] = task
         mainHandler.postDelayed(task, delayMs)
@@ -741,13 +735,9 @@ class LinphoneEngine(
     }
 
     private fun accountIdOf(account: Account): String? {
-        accounts.entries.firstOrNull { it.value === account }?.let { return it.key }
-        val identity = account.params.identityAddress ?: return null
-        val user = identity.username
-        val domain = identity.domain
-        return accountMeta.entries.firstOrNull {
-            it.value.cleanUser == user && it.value.domain.trim().equals(domain, ignoreCase = true)
-        }?.key
+        // Strict reference equality so removed/stale Account objects finishing unregister
+        // never overwrite registration state or trigger recovery loops on the active Account.
+        return accounts.entries.firstOrNull { it.value === account }?.key
     }
 
     private fun accountIdForIncoming(call: Call): String {
