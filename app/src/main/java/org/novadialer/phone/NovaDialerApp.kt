@@ -47,7 +47,7 @@ class NovaDialerApp : Application() {
             context = this,
             settingsRepository = settingsRepository,
             sipAccountRepository = sipAccountRepository,
-            onLog = { line ->
+            logSink = { line ->
                 if (::callCoordinator.isInitialized) callCoordinator.onSipLog(line)
             },
             onRunningChanged = { running ->

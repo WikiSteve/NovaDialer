@@ -51,8 +51,8 @@ import org.novadialer.phone.telecom.CellularCallManager
 import org.novadialer.phone.telecom.SipTelecomHelper
 import org.novadialer.phone.telecom.VoipConnection
 import org.novadialer.phone.ui.incall.InCallActivity
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
@@ -118,7 +118,7 @@ class UnifiedCallCoordinator(
     private val _lastStrictError = MutableStateFlow<String?>(null)
     val lastStrictError: StateFlow<String?> = _lastStrictError.asStateFlow()
 
-    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
 
     val availableLines: StateFlow<AvailableLinesSnapshot> = combine(
         simRepository.sims,
@@ -892,7 +892,7 @@ class UnifiedCallCoordinator(
     }
 
     override fun onSipLog(line: String) {
-        val stamped = "${timeFormat.format(Date())}  $line"
+        val stamped = "${LocalTime.now().format(timeFormatter)}  $line"
         _sipLogs.value = (_sipLogs.value + stamped).takeLast(60)
     }
 

@@ -34,7 +34,9 @@ jobs:
           export PATH="$(go env GOPATH)/bin:$PATH"
           mkdir -p ../app/libs
           ANDROID_NDK_HOME="$(ls -d ${ANDROID_HOME}/ndk/* | sort -V | tail -n 1)" \
-            gomobile bind -target=android/arm64,android/arm -androidapi 26 -javapkg=org.novadialer -ldflags="-s -w" \
+            gomobile bind -target=android/arm64,android/arm -androidapi 26 -javapkg=org.novadialer \
+            -tags="ts_omit_logtail,ts_omit_ssh,ts_omit_taildrop,ts_omit_webclient,ts_omit_serve,ts_omit_drive,ts_omit_capture,ts_omit_bird,ts_omit_kube,ts_omit_aws,ts_omit_completion,ts_omit_tap" \
+            -ldflags="-s -w" \
             -o ../app/libs/tailscale-bridge.aar .
 
       - name: Setup Gradle

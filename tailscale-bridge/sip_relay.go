@@ -81,6 +81,7 @@ func (r *rtpRelay) setRemoteTarget(ip string, port int) {
 }
 
 func (r *rtpRelay) pumpLocalToTailnet() {
+	defer func() { _ = recover() }()
 	buf := make([]byte, 4096)
 	for {
 		n, src, err := r.localConn.ReadFromUDP(buf)
@@ -99,6 +100,7 @@ func (r *rtpRelay) pumpLocalToTailnet() {
 }
 
 func (r *rtpRelay) pumpTailnetToLocal() {
+	defer func() { _ = recover() }()
 	buf := make([]byte, 4096)
 	for {
 		n, src, err := r.tailConn.ReadFrom(buf)
@@ -216,6 +218,7 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 
 	// Local liblinphone -> Tailnet PBX
 	go func() {
+		defer func() { _ = recover() }()
 		buf := make([]byte, 65535)
 		for {
 			n, src, err := localConn.ReadFromUDP(buf)
@@ -244,6 +247,7 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 
 	// Tailnet PBX -> Local liblinphone
 	go func() {
+		defer func() { _ = recover() }()
 		buf := make([]byte, 65535)
 		for {
 			n, _, err := tailConn.ReadFrom(buf)
@@ -297,6 +301,7 @@ func (s *sipRelayInstance) startTcp(ctx context.Context) error {
 }
 
 func (s *sipRelayInstance) handleTcpConnection(ctx context.Context, clientConn net.Conn, localProxyAddr string) {
+	defer func() { _ = recover() }()
 	defer clientConn.Close()
 	remoteTarget := net.JoinHostPort(s.remoteHost, strconv.Itoa(s.remotePort))
 	dialCtx, dialCancel := context.WithTimeout(ctx, 12*time.Second)

@@ -13,12 +13,10 @@ import (
 	"tailscale.com/tsnet"
 )
 
-// StatusCallback is implemented on the Android/Kotlin side to receive live Tailscale state updates
-// and provide network interfaces via ConnectivityManager (bypassing Android 11+ netlink SELinux restrictions).
+// StatusCallback is implemented on the Android/Kotlin side to receive live Tailscale state updates.
 type StatusCallback interface {
 	OnStateChanged(state string, ip string, loginURL string, detail string)
 	OnLog(line string)
-	GetInterfacesJson() string
 }
 
 type androidIfaceDTO struct {
@@ -31,100 +29,15 @@ type androidIfaceDTO struct {
 	Addrs     []string `json:"addrs"`
 }
 
-func registerAndroidInterfaceGetter() {
-	netmon.RegisterInterfaceGetter(func() ([]netmon.Interface, error) {
-		mu.Lock()
-		cb := callback
-		mu.Unlock()
-
-		var dtos []androidIfaceDTO
-		if cb != nil {
-			raw := strings.TrimSpace(cb.GetInterfacesJson())
-			if raw != "" {
-				_ = json.Unmarshal([]byte(raw), &dtos)
-			}
-		}
-
-		var out []netmon.Interface
-		for i, d := range dtos {
-			name := strings.TrimSpace(d.Name)
-			if name == "" {
-				continue
-			}
-			idx := d.Index
-			if idx <= 0 {
-				idx = i + 1
-			}
-			mtu := d.MTU
-			if mtu <= 0 {
-				mtu = 1500
-			}
-			flags := net.FlagMulticast | net.FlagBroadcast
-			if d.Up {
-				flags |= net.FlagUp
-			}
-			if d.Loopback {
-				flags |= net.FlagLoopback
-			}
-			var addrs []net.Addr
-			for _, cidr := range d.Addrs {
-				ip, ipNet, err := net.ParseCIDR(strings.TrimSpace(cidr))
-				if err != nil {
-					if parsed := net.ParseIP(strings.TrimSpace(cidr)); parsed != nil {
-						bits := 32
-						if parsed.To4() == nil {
-							bits = 128
-						}
-						addrs = append(addrs, &net.IPNet{IP: parsed, Mask: net.CIDRMask(bits, bits)})
-					}
-					continue
-				}
-				addrs = append(addrs, &net.IPNet{IP: ip, Mask: ipNet.Mask})
-			}
-			if d.IsDefault {
-				setAndroidDefaultRouteInterface(name)
-			}
-			out = append(out, netmon.Interface{
-				Interface: &net.Interface{
-					Index: idx,
-					MTU:   mtu,
-					Name:  name,
-					Flags: flags,
-				},
-				AltAddrs: addrs,
-			})
-		}
-
-		// Always ensure loopback exists so netmon never sees a completely empty interface table
-		hasLoopback := false
-		for _, iface := range out {
-			if iface.IsLoopback() {
-				hasLoopback = true
-				break
-			}
-		}
-		if !hasLoopback {
-			out = append(out, netmon.Interface{
-				Interface: &net.Interface{
-					Index: len(out) + 1,
-					MTU:   65536,
-					Name:  "lo",
-					Flags: net.FlagUp | net.FlagLoopback,
-				},
-				AltAddrs: []net.Addr{
-					&net.IPNet{IP: net.IPv4(127, 0, 0, 1), Mask: net.CIDRMask(8, 32)},
-				},
-			})
-		}
-
-		return out, nil
-	})
-}
-
 var (
-	mu          sync.Mutex
+	mu                 sync.Mutex
+	ifaceMu            sync.RWMutex
+	cachedIfacesJSON   string
+	registerNetmonOnce sync.Once
+
 	server      *tsnet.Server
 	runCancel   context.CancelFunc
+	runGen      uint64
 	callback    StatusCallback
 	curState    = "STOPPED"
 	curIP       = ""
@@ -133,9 +46,114 @@ var (
 	relays      = make(map[string]*sipRelayInstance)
 )
 
+// UpdateInterfaces caches the current Android network interfaces JSON pushed from ConnectivityManager.
+// Keeping this pushed from Android avoids any Go->Java JNI re-entry from background netmon goroutines.
+func UpdateInterfaces(jsonStr string) {
+	ifaceMu.Lock()
+	cachedIfacesJSON = strings.TrimSpace(jsonStr)
+	ifaceMu.Unlock()
+}
+
+func registerAndroidInterfaceGetter() {
+	registerNetmonOnce.Do(func() {
+		netmon.RegisterInterfaceGetter(func() ([]netmon.Interface, error) {
+			ifaceMu.RLock()
+			raw := cachedIfacesJSON
+			ifaceMu.RUnlock()
+
+			var dtos []androidIfaceDTO
+			if raw != "" {
+				_ = json.Unmarshal([]byte(raw), &dtos)
+			}
+
+			out := make([]netmon.Interface, 0, len(dtos)+1)
+			for i, d := range dtos {
+				name := strings.TrimSpace(d.Name)
+				if name == "" {
+					continue
+				}
+				idx := d.Index
+				if idx <= 0 {
+					idx = i + 1
+				}
+				mtu := d.MTU
+				if mtu <= 0 {
+					mtu = 1500
+				}
+				flags := net.FlagMulticast | net.FlagBroadcast
+				if d.Up {
+					flags |= net.FlagUp | net.FlagRunning
+				}
+				if d.Loopback {
+					flags |= net.FlagLoopback
+				}
+				// IMPORTANT: Always allocate a non-nil slice so netmon.Interface.Addrs()
+				// NEVER falls back to net.Interface.Addrs() (which fails with netlinkrib on Android 11+).
+				addrs := make([]net.Addr, 0, len(d.Addrs))
+				for _, cidr := range d.Addrs {
+					trimmed := strings.TrimSpace(cidr)
+					if trimmed == "" {
+						continue
+					}
+					ip, ipNet, err := net.ParseCIDR(trimmed)
+					if err != nil {
+						if parsed := net.ParseIP(trimmed); parsed != nil {
+							bits := 32
+							if parsed.To4() == nil {
+								bits = 128
+							}
+							addrs = append(addrs, &net.IPNet{IP: parsed, Mask: net.CIDRMask(bits, bits)})
+						}
+						continue
+					}
+					addrs = append(addrs, &net.IPNet{IP: ip, Mask: ipNet.Mask})
+				}
+				if d.IsDefault {
+					setAndroidDefaultRouteInterface(name)
+				}
+				out = append(out, netmon.Interface{
+					Interface: &net.Interface{
+						Index: idx,
+						MTU:   mtu,
+						Name:  name,
+						Flags: flags,
+					},
+					AltAddrs: addrs,
+				})
+			}
+
+			// Always ensure loopback exists so netmon never sees an empty table
+			hasLoopback := false
+			for _, iface := range out {
+				if iface.IsLoopback() {
+					hasLoopback = true
+					break
+				}
+			}
+			if !hasLoopback {
+				out = append(out, netmon.Interface{
+					Interface: &net.Interface{
+						Index: len(out) + 1,
+						MTU:   65536,
+						Name:  "lo",
+						Flags: net.FlagUp | net.FlagLoopback | net.FlagRunning,
+					},
+					AltAddrs: []net.Addr{
+						&net.IPNet{IP: net.IPv4(127, 0, 0, 1), Mask: net.CIDRMask(8, 32)},
+					},
+				})
+			}
+
+			return out, nil
+		})
+	})
+}
+
 // Start boots an embedded userspace Tailscale node (tsnet) without touching Android's VpnService.
 // authKey and controlURL are optional (leave controlURL empty for official Tailscale, or pass Headscale URL).
 func Start(stateDir, hostname, authKey, controlURL string, cb StatusCallback) error {
+	registerAndroidInterfaceGetter()
+
 	mu.Lock()
 	if server != nil {
 		callback = cb
@@ -143,6 +161,8 @@ func Start(stateDir, hostname, authKey, controlURL string, cb StatusCallback) er
 		emitState()
 		return nil
 	}
+	runGen++
+	myGen := runGen
 	callback = cb
 	curState = "STARTING"
 	curIP = ""
@@ -160,7 +180,10 @@ func Start(stateDir, hostname, authKey, controlURL string, cb StatusCallback) er
 		AuthKey:    strings.TrimSpace(authKey),
 		ControlURL: strings.TrimSpace(controlURL),
 		Logf: func(format string, args ...any) {
-			// Keep noisy internal tsnet logs quiet unless error-relevant
+			// Silence verbose internal tsnet logs
+		},
+		UserLogf: func(format string, args ...any) {
+			// Silence stdout prints on Android
 		},
 	}
 
@@ -172,30 +195,32 @@ func Start(stateDir, hostname, authKey, controlURL string, cb StatusCallback) er
 	emitState()
 	emitLog("Starting embedded userspace Tailscale (tsnet)...")
 
-	registerAndroidInterfaceGetter()
-	go runServerLoop(ctx, srv)
+	go runServerLoop(ctx, srv, myGen)
 	return nil
 }
 
-func runServerLoop(ctx context.Context, srv *tsnet.Server) {
+func runServerLoop(ctx context.Context, srv *tsnet.Server, myGen uint64) {
+	defer func() {
+		if r := recover(); r != nil {
+			failServer(srv, myGen, fmt.Sprintf("internal panic: %v", r))
+		}
+	}()
+
 	if err := srv.Start(); err != nil {
-		setState("ERROR", "", "", err.Error())
-		emitLog("tsnet start error: " + err.Error())
+		failServer(srv, myGen, err.Error())
 		return
 	}
 
 	lc, err := srv.LocalClient()
 	if err != nil {
-		setState("ERROR", "", "", err.Error())
-		emitLog("tsnet LocalClient error: " + err.Error())
+		failServer(srv, myGen, err.Error())
 		return
 	}
 
 	// Watch Tailscale IPN bus for interactive BrowseToURL login & Running IPv4 state
 	watcher, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
 	if err != nil {
-		setState("ERROR", "", "", err.Error())
-		emitLog("tsnet WatchIPNBus error: " + err.Error())
+		failServer(srv, myGen, err.Error())
 		return
 	}
 	defer watcher.Close()
@@ -206,14 +231,17 @@ func runServerLoop(ctx context.Context, srv *tsnet.Server) {
 			if ctx.Err() != nil {
 				return
 			}
-			setState("ERROR", "", "", err.Error())
-			emitLog("tsnet bus error: " + err.Error())
+			failServer(srv, myGen, err.Error())
+			return
+		}
+
+		if !isCurrentGen(myGen) {
 			return
 		}
 
 		if n.BrowseToURL != nil && *n.BrowseToURL != "" {
 			url := *n.BrowseToURL
-			setState("NEEDS_LOGIN", "", url, "Sign in to Tailscale in browser")
+			setStateIfGen(myGen, "NEEDS_LOGIN", "", url, "Sign in to Tailscale in browser")
 			emitLog("Tailscale login required")
 		}
 
@@ -223,17 +251,59 @@ func runServerLoop(ctx context.Context, srv *tsnet.Server) {
 				mu.Lock()
 				loginURL := curLoginURL
 				mu.Unlock()
-				setState("NEEDS_LOGIN", "", loginURL, "Sign in required")
+				if loginURL == "" {
+					if st, err := lc.Status(ctx); err == nil && st != nil && st.AuthURL != "" {
+						loginURL = st.AuthURL
+					}
+				}
+				setStateIfGen(myGen, "NEEDS_LOGIN", "", loginURL, "Sign in required")
 			case ipn.Starting:
-				setState("STARTING", "", "", "Connecting to Tailnet...")
+				setStateIfGen(myGen, "STARTING", "", "", "Connecting to Tailnet...")
 			case ipn.Running:
 				ip := fetchTailscaleIPv4(ctx, srv)
-				setState("RUNNING", ip, "", "Connected (userspace, no VPN slot)")
+				setStateIfGen(myGen, "RUNNING", ip, "", "Connected (userspace, no VPN slot)")
 				emitLog("Tailscale userspace connected: " + ip)
 			case ipn.Stopped:
-				setState("STOPPED", "", "", "")
+				setStateIfGen(myGen, "STOPPED", "", "", "")
 			}
 		}
+	}
+}
+
+func isCurrentGen(gen uint64) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	return runGen == gen
+}
+
+func failServer(srv *tsnet.Server, myGen uint64, errMsg string) {
+	mu.Lock()
+	if runGen != myGen {
+		mu.Unlock()
+		return
+	}
+	if server == srv {
+		server = nil
+		if runCancel != nil {
+			runCancel()
+			runCancel = nil
+		}
+	}
+	for k, r := range relays {
+		r.close()
+		delete(relays, k)
+	}
+	curState = "ERROR"
+	curIP = ""
+	curLoginURL = ""
+	curDetail = errMsg
+	cb := callback
+	mu.Unlock()
+
+	_ = srv.Close()
+	if cb != nil {
+		cb.OnStateChanged("ERROR", "", "", errMsg)
+		cb.OnLog("tsnet error: " + errMsg)
 	}
 }
 
@@ -257,6 +327,7 @@ func fetchTailscaleIPv4(ctx context.Context, srv *tsnet.Server) string {
 // Stop shuts down all SIP/RTP relays and stops the embedded tsnet node.
 func Stop() {
 	mu.Lock()
+	runGen++
 	cancel := runCancel
 	srv := server
 	runCancel = nil
@@ -370,19 +441,25 @@ func GetLoginURL() string {
 	return curLoginURL
 }
 
-func setState(state, ip, loginURL, detail string) {
+func setStateIfGen(myGen uint64, state, ip, loginURL, detail string) {
 	mu.Lock()
+	if runGen != myGen {
+		mu.Unlock()
+		return
+	}
 	curState = state
 	if ip != "" || state != "RUNNING" {
 		curIP = ip
 	}
-	curLoginURL = loginURL
+	if loginURL != "" || state != "NEEDS_LOGIN" {
+		curLoginURL = loginURL
+	}
 	curDetail = detail
 	cb := callback
 	mu.Unlock()
 
 	if cb != nil {
-		cb.OnStateChanged(state, ip, loginURL, detail)
+		cb.OnStateChanged(state, curIP, curLoginURL, detail)
 	}
 }
 

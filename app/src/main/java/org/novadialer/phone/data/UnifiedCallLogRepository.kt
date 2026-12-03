@@ -137,12 +137,12 @@ class UnifiedCallLogRepository(
         if (records.isEmpty()) return
         ioScope.launch {
             val localIds = records.mapNotNull { it.localDbId }
-            if (localIds.isNotEmpty()) {
-                val placeholders = localIds.joinToString(",") { "?" }
+            localIds.chunked(200).forEach { chunk ->
+                val placeholders = chunk.joinToString(",") { "?" }
                 writableDatabase.delete(
                     "sip_call_logs",
                     "id IN ($placeholders)",
-                    localIds.map { it.toString() }.toTypedArray()
+                    chunk.map { it.toString() }.toTypedArray()
                 )
             }
 
@@ -151,13 +151,15 @@ class UnifiedCallLogRepository(
                 ContextCompat.checkSelfPermission(appContext, Manifest.permission.WRITE_CALL_LOG)
                 == PackageManager.PERMISSION_GRANTED
             ) {
-                val placeholders = sysIds.joinToString(",") { "?" }
-                runCatching {
-                    appContext.contentResolver.delete(
-                        CallLog.Calls.CONTENT_URI,
-                        "${CallLog.Calls._ID} IN ($placeholders)",
-                        sysIds.map { it.toString() }.toTypedArray()
-                    )
+                sysIds.chunked(200).forEach { chunk ->
+                    val placeholders = chunk.joinToString(",") { "?" }
+                    runCatching {
+                        appContext.contentResolver.delete(
+                            CallLog.Calls.CONTENT_URI,
+                            "${CallLog.Calls._ID} IN ($placeholders)",
+                            chunk.map { it.toString() }.toTypedArray()
+                        )
+                    }
                 }
             }
             refreshAll()

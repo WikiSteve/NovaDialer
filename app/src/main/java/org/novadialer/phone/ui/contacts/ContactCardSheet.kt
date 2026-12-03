@@ -46,11 +46,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -62,6 +65,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.novadialer.phone.R
 import org.novadialer.phone.model.AvailableLinesSnapshot
 import org.novadialer.phone.model.CallDirection
@@ -89,13 +94,15 @@ fun ContactCardSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dateFormat = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
 
-    val photoBitmap = remember(contact.photoUri) {
-        contact.photoUri?.let { uriStr ->
-            runCatching {
-                context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                }
-            }.getOrNull()
+    val photoBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = contact.photoUri) {
+        value = withContext(Dispatchers.IO) {
+            contact.photoUri?.let { uriStr ->
+                runCatching {
+                    context.contentResolver.openInputStream(Uri.parse(uriStr))?.use { stream ->
+                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                    }
+                }.getOrNull()
+            }
         }
     }
 
@@ -130,9 +137,10 @@ fun ContactCardSheet(
                 modifier = Modifier.size(88.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    if (photoBitmap != null) {
+                    val bmp = photoBitmap
+                    if (bmp != null) {
                         Image(
-                            bitmap = photoBitmap,
+                            bitmap = bmp,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()

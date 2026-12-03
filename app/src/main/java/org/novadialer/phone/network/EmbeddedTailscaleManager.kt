@@ -3,14 +3,16 @@ package org.novadialer.phone.network
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +25,7 @@ import org.novadialer.tsbridge.StatusCallback
 import org.novadialer.tsbridge.Tsbridge
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 enum class EmbeddedTailscaleState {
     STOPPED,
@@ -51,11 +54,15 @@ class EmbeddedTailscaleManager(
     context: Context,
     private val settingsRepository: SettingsRepository,
     private val sipAccountRepository: SipAccountRepository,
-    private val onLog: (String) -> Unit,
+    private val logSink: (String) -> Unit,
     private val onRunningChanged: (Boolean) -> Unit
 ) {
     private val appContext = context.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Single-threaded dispatcher serializes start/stop/logout/restart calls cleanly with zero races
+    private val lifecycleDispatcher = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "NovaDialer-tsnet").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + lifecycleDispatcher)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val stateDir: File = File(appContext.filesDir, "tsnet-state")
     private val relayPorts = ConcurrentHashMap<String, Int>()
@@ -65,6 +72,23 @@ class EmbeddedTailscaleManager(
 
     @Volatile
     private var lastRunning = false
+
+    @Volatile
+    private var netCallbackRegistered = false
+
+    private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            pushInterfacesSnapshot()
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            pushInterfacesSnapshot()
+        }
+
+        override fun onLost(network: Network) {
+            pushInterfacesSnapshot()
+        }
+    }
 
     private val bridgeCallback = object : StatusCallback {
         override fun onStateChanged(state: String?, ip: String?, loginURL: String?, detail: String?) {
@@ -95,11 +119,24 @@ class EmbeddedTailscaleManager(
 
         override fun onLog(line: String?) {
             if (!line.isNullOrBlank()) {
-                mainHandler.post { onLog("[tsnet] $line") }
+                mainHandler.post { logSink("[tsnet] $line") }
             }
         }
+    }
 
-        override fun getInterfacesJson(): String = collectAndroidInterfacesJson()
+    private fun ensureNetworkMonitor() {
+        if (netCallbackRegistered) return
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return
+            cm.registerDefaultNetworkCallback(defaultNetworkCallback)
+            netCallbackRegistered = true
+        }
+    }
+
+    private fun pushInterfacesSnapshot() {
+        val json = collectAndroidInterfacesJson()
+        runCatching { Tsbridge.updateInterfaces(json) }
     }
 
     private fun collectAndroidInterfacesJson(): String {
@@ -154,24 +191,29 @@ class EmbeddedTailscaleManager(
         val controlUrl = cfg.embeddedTailscaleControlUrl.trim()
 
         scope.launch {
-            runCatching {
-                if (!stateDir.exists()) stateDir.mkdirs()
-                Tsbridge.start(
-                    stateDir.absolutePath,
-                    hostname,
-                    authKey,
-                    controlUrl,
-                    bridgeCallback
-                )
-            }.onFailure { err ->
-                _status.value = EmbeddedTailscaleStatus(
-                    state = EmbeddedTailscaleState.ERROR,
-                    detail = err.message ?: err.javaClass.simpleName
-                )
-                mainHandler.post {
-                    onLog("[tsnet] failed to start: ${err.message ?: err.javaClass.simpleName}")
-                }
-            }
+            startBlocking(hostname, authKey, controlUrl)
+        }
+    }
+
+    private fun startBlocking(hostname: String, authKey: String, controlUrl: String) {
+        runCatching {
+            if (!stateDir.exists()) stateDir.mkdirs()
+            ensureNetworkMonitor()
+            pushInterfacesSnapshot()
+            Tsbridge.start(
+                stateDir.absolutePath,
+                hostname,
+                authKey,
+                controlUrl,
+                bridgeCallback
+            )
+        }.onFailure { err ->
+            val msg = err.message ?: err.javaClass.simpleName
+            _status.value = EmbeddedTailscaleStatus(
+                state = EmbeddedTailscaleState.ERROR,
+                detail = msg
+            )
+            mainHandler.post { logSink("[tsnet] failed to start: $msg") }
         }
     }
 
@@ -191,12 +233,17 @@ class EmbeddedTailscaleManager(
     }
 
     fun restartIfEnabled() {
-        val enabled = settingsRepository.current.embeddedTailscaleEnabled
+        val cfg = settingsRepository.current
+        val enabled = cfg.embeddedTailscaleEnabled
+        val authKey = sipAccountRepository.getTailscaleAuthKey()
+        val hostname = cfg.embeddedTailscaleHostname.trim().ifBlank { "novadialer" }
+        val controlUrl = cfg.embeddedTailscaleControlUrl.trim()
+
         relayPorts.clear()
         scope.launch {
             runCatching { Tsbridge.stop() }
             if (enabled) {
-                start()
+                startBlocking(hostname, authKey, controlUrl)
             }
         }
     }

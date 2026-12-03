@@ -40,13 +40,32 @@ class SipForegroundService : Service() {
         super.onCreate()
         activeInstance = this
         createNotificationChannels()
-        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+        val statusNotif = buildStatusNotification(this)
+        val started = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    STATUS_NOTIFICATION_ID,
+                    statusNotif,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                )
+            }.isSuccess || runCatching {
+                ServiceCompat.startForeground(
+                    this,
+                    STATUS_NOTIFICATION_ID,
+                    statusNotif,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                )
+            }.isSuccess
         } else {
-            0
+            runCatching {
+                ServiceCompat.startForeground(this, STATUS_NOTIFICATION_ID, statusNotif, 0)
+            }.isSuccess
         }
-        runCatching {
-            ServiceCompat.startForeground(this, STATUS_NOTIFICATION_ID, buildStatusNotification(this), fgsType)
+        if (!started) {
+            // Avoid Android 14+ ForegroundServiceDidNotStartInTimeException crash
+            stopSelf()
+            return
         }
         acquireWifiLock()
 
