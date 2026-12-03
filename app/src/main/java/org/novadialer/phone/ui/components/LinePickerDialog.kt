@@ -65,7 +65,14 @@ fun LinePickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (visibleSims.isEmpty() && enabledSips.isEmpty()) {
+                if (filterKind == LineTransportKind.SIP && enabledSips.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.sip_uri_needs_sip_line),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                } else if (visibleSims.isEmpty() && enabledSips.isEmpty()) {
                     Text(
                         text = stringResource(R.string.no_lines_available),
                         style = MaterialTheme.typography.bodyMedium,

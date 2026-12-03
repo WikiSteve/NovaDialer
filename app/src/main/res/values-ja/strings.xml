@@ -238,4 +238,11 @@
     <string name="messages_send">送信</string>
     <string name="msg_err_invalid_target">有効なSIP URIまたは番号を入力してください</string>
     <string name="msg_err_empty_body">メッセージを入力してください</string>
+    <string name="enter_number_or_sip">番号またはSIPアドレスを入力</string>
+    <string name="dialpad_keyboard_open">SIPアドレスを入力</string>
+    <string name="dialpad_keypad_open">ダイヤルパッドを表示</string>
+    <string name="resolved_target_hint">%1$s に発信</string>
+    <string name="sip_uri_needs_sip_line">SIPアドレスにはSIPアカウント回線が必要です</string>
+    <string name="route_err_invalid_number_for_sim">「%1$s」はSIM通話に使用できない番号です。</string>
+    <string name="route_err_invalid_sip_target">「%1$s」は有効なSIPアドレスではありません。</string>
 </resources>

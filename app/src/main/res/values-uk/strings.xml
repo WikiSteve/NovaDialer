@@ -238,4 +238,11 @@
     <string name="messages_send">Надіслати</string>
     <string name="msg_err_invalid_target">Введіть коректний SIP URI або номер</string>
     <string name="msg_err_empty_body">Повідомлення не може бути порожнім</string>
+    <string name="enter_number_or_sip">Введіть номер або SIP-адресу</string>
+    <string name="dialpad_keyboard_open">Введіть SIP-адресу</string>
+    <string name="dialpad_keypad_open">Показати клавіатуру</string>
+    <string name="resolved_target_hint">Виклик %1$s</string>
+    <string name="sip_uri_needs_sip_line">Для SIP-адрес потрібна лінія SIP-акаунта</string>
+    <string name="route_err_invalid_number_for_sim">«%1$s» — неприпустимий номер для виклику через SIM.</string>
+    <string name="route_err_invalid_sip_target">«%1$s» — неприпустима SIP-адреса.</string>
 </resources>

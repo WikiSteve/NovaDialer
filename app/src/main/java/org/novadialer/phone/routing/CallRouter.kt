@@ -62,6 +62,12 @@ sealed class RouteError {
         val state: RegistrationState,
         val detail: String
     ) : RouteError()
+
+    /** The dialed text cannot be turned into a valid SIP request URI. */
+    data class InvalidSipTarget(
+        val input: String,
+        val reason: SipTarget.InvalidReason
+    ) : RouteError()
 }
 
 sealed class RouteResult {
@@ -184,6 +190,14 @@ object CallRouter {
         val exactSim = lines.findSim(requestedSim)
             ?: return RouteResult.Rejected(RouteError.SimUnavailable(requestedSim.handleId))
 
+        // Never silently drop letters from a SIM dial string (e.g. 1-800-FLOWERS must not
+        // become 1800). SIP-style input was already rejected above.
+        val normalizedForSim = normalizeUnicodeDigits(rawNumber).trim()
+            .removePrefix("tel:").removePrefix("TEL:")
+        if (normalizedForSim.any { it.isLetter() }) {
+            return RouteResult.Rejected(RouteError.InvalidNumberForSim(rawNumber))
+        }
+
         val dialable = normalizeCellularNumber(rawNumber)
         if (dialable.isEmpty()) {
             return RouteResult.Rejected(RouteError.EmptyNumber)
@@ -221,11 +235,21 @@ object CallRouter {
             )
         }
 
+        // Canonicalize here (authoritative): "doug" -> sip:doug@<account domain>,
+        // "alice@acme.com" -> sip:alice@acme.com, sip:/sips: preserved.
+        val resolved = SipTarget.resolve(rawNumber, exactSip.domain)
+        if (resolved is SipTarget.Result.Invalid) {
+            return RouteResult.Rejected(
+                RouteError.InvalidSipTarget(rawNumber, resolved.reason)
+            )
+        }
+        val target = (resolved as SipTarget.Result.Resolved).uri
+
         return RouteResult.Proceed(
             RouteDecision.PlaceSipCall(
                 accountId = exactSip.accountId,
                 accountLabel = exactSip.effectiveLabel,
-                target = rawNumber,
+                target = target,
                 bypassTelecomForEmergency = isEmergencyLike
             )
         )

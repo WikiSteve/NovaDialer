@@ -29,7 +29,9 @@ class CallIntentActivity : ComponentActivity() {
     private fun handleCallIntent(intent: Intent?) {
         val data = intent?.data ?: return
         val scheme = data.scheme?.lowercase().orEmpty()
-        val rawNumber = Uri.decode(data.schemeSpecificPart.orEmpty()).trim()
+        val ssp = data.schemeSpecificPart.orEmpty().trim()
+        // Do not decode SIP scheme-specific parts: %40 must stay escaped.
+        val rawNumber = if (scheme == "sip" || scheme == "sips") ssp else Uri.decode(ssp)
         if (rawNumber.isEmpty()) return
 
         val app = NovaDialerApp.instance

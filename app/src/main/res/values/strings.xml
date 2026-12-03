@@ -251,4 +251,11 @@
     <string name="messages_send">Send</string>
     <string name="msg_err_invalid_target">Enter a valid SIP URI or number</string>
     <string name="msg_err_empty_body">Message cannot be empty</string>
+    <string name="enter_number_or_sip">Enter number or SIP address</string>
+    <string name="dialpad_keyboard_open">Type a SIP address</string>
+    <string name="dialpad_keypad_open">Show dialpad</string>
+    <string name="resolved_target_hint">Will call %1$s</string>
+    <string name="sip_uri_needs_sip_line">SIP addresses require a SIP account line</string>
+    <string name="route_err_invalid_number_for_sim">“%1$s” is not a valid number for a SIM call.</string>
+    <string name="route_err_invalid_sip_target">“%1$s” is not a valid SIP address.</string>
 </resources>

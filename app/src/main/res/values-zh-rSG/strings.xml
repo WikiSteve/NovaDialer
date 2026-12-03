@@ -238,4 +238,11 @@
     <string name="messages_send">发送</string>
     <string name="msg_err_invalid_target">请输入有效的 SIP URI 或号码</string>
     <string name="msg_err_empty_body">消息不能为空</string>
+    <string name="enter_number_or_sip">输入号码或 SIP 地址</string>
+    <string name="dialpad_keyboard_open">输入 SIP 地址</string>
+    <string name="dialpad_keypad_open">显示拨号键盘</string>
+    <string name="resolved_target_hint">将致电 %1$s</string>
+    <string name="sip_uri_needs_sip_line">SIP 地址需要 SIP 帐户线路</string>
+    <string name="route_err_invalid_number_for_sim">“%1$s”不是有效的 SIM 通话号码。</string>
+    <string name="route_err_invalid_sip_target">“%1$s”不是有效的 SIP 地址。</string>
 </resources>

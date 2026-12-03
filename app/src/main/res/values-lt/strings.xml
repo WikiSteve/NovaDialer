@@ -238,4 +238,11 @@
     <string name="messages_send">Siųsti</string>
     <string name="msg_err_invalid_target">Įveskite tinkamą SIP URI arba numerį</string>
     <string name="msg_err_empty_body">Žinutė negali būti tuščia</string>
+    <string name="enter_number_or_sip">Įveskite numerį arba SIP adresą</string>
+    <string name="dialpad_keyboard_open">Įveskite SIP adresą</string>
+    <string name="dialpad_keypad_open">Rodyti klaviatūrą</string>
+    <string name="resolved_target_hint">Skambinama %1$s</string>
+    <string name="sip_uri_needs_sip_line">SIP adresams reikia SIP paskyros linijos</string>
+    <string name="route_err_invalid_number_for_sim">„%1$s“ netinkamas SIM skambučio numeris.</string>
+    <string name="route_err_invalid_sip_target">„%1$s“ netinkamas SIP adresas.</string>
 </resources>

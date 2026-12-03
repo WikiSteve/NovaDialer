@@ -23,6 +23,7 @@ import org.novadialer.phone.model.SipAccount
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.VoipMessageStatus
 import org.novadialer.phone.network.TailscaleMonitor
+import org.novadialer.phone.routing.SipTarget
 import java.util.UUID
 import org.linphone.core.RegistrationState as LinRegState
 
@@ -235,7 +236,7 @@ class LinphoneEngine(
         val cleanBody = body.trim()
         if (cleanBody.isEmpty()) return null
 
-        val peerUri = targetUriOf(target, meta.domain.trim())
+        val peerUri = targetUriOf(target, meta.domain.trim()) ?: return null
         val peerAddr = factory.createAddress(peerUri) ?: return null
         val localAddr = linAccount.params.identityAddress ?: return null
 
@@ -552,7 +553,7 @@ class LinphoneEngine(
             log("Call blocked: SIP account $accountId not registered/loaded in engine")
             return null
         }
-        val uri = targetUriOf(target, meta.domain.trim())
+        val uri = targetUriOf(target, meta.domain.trim()) ?: return null
         val address = factory.createAddress(uri)
         if (address == null) {
             log("Call failed: invalid address $uri")
@@ -785,17 +786,14 @@ class LinphoneEngine(
         return "sip:$hostPort;transport=$transport"
     }
 
-    private fun targetUriOf(target: String, domain: String): String {
-        val t = target.trim()
-        if (t.startsWith("sip:", ignoreCase = true) || t.startsWith("sips:", ignoreCase = true)) return t
-        if (t.contains('@')) return "sip:$t"
-        val clean = if (t.any { it.isLetter() }) {
-            t.filter { it.isLetterOrDigit() || it in setOf('.', '-', '_', '+') }
-        } else {
-            t.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+    private fun targetUriOf(target: String, domain: String): String? =
+        when (val resolved = SipTarget.resolve(target, domain)) {
+            is SipTarget.Result.Resolved -> resolved.uri
+            is SipTarget.Result.Invalid -> {
+                log("Invalid SIP target '$target' (${resolved.reason})")
+                null
+            }
         }
-        return "sip:$clean@$domain"
-    }
 
     private fun signatureOf(acc: SipAccount, embeddedRelayPort: Int? = null): String = listOf(
         acc.cleanUser, acc.authUsername.trim(), acc.password, acc.domain.trim(), acc.port,

@@ -238,4 +238,11 @@
     <string name="messages_send">ئەۋەتىش</string>
     <string name="msg_err_invalid_target">ئىناۋەتلىك SIP URI ياكى نومۇر كىرگۈزۈڭ</string>
     <string name="msg_err_empty_body">ئۇچۇر بوش بولسا بولمايدۇ</string>
+    <string name="enter_number_or_sip">نومۇر ياكى SIP ئادرېسى كىرگۈزۈڭ</string>
+    <string name="dialpad_keyboard_open">SIP ئادرېسى كىرگۈزۈڭ</string>
+    <string name="dialpad_keypad_open">نومۇر تاختىسىنى كۆرسىتىش</string>
+    <string name="resolved_target_hint">%1$s غا تېلېفون قىلىنىدۇ</string>
+    <string name="sip_uri_needs_sip_line">SIP ئادرېسلىرى SIP ھېسابات لىنىيەسىنى تەلەپ قىلىدۇ</string>
+    <string name="route_err_invalid_number_for_sim">«%1$s» SIM چاقىرىقى ئۈچۈن ئىناۋەتلىك نومۇر ئەمەس.</string>
+    <string name="route_err_invalid_sip_target">«%1$s» ئىناۋەتلىك SIP ئادرېسى ئەمەس.</string>
 </resources>

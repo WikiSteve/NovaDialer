@@ -251,4 +251,11 @@
     <string name="messages_send">Отправить</string>
     <string name="msg_err_invalid_target">Введите корректный SIP URI или номер</string>
     <string name="msg_err_empty_body">Сообщение не может быть пустым</string>
+    <string name="enter_number_or_sip">Введите номер или SIP-адрес</string>
+    <string name="dialpad_keyboard_open">Введите SIP-адрес</string>
+    <string name="dialpad_keypad_open">Показать клавиатуру</string>
+    <string name="resolved_target_hint">Вызов %1$s</string>
+    <string name="sip_uri_needs_sip_line">Для SIP-адресов нужна линия SIP-аккаунта</string>
+    <string name="route_err_invalid_number_for_sim">«%1$s» — недопустимый номер для звонка через SIM.</string>
+    <string name="route_err_invalid_sip_target">«%1$s» — недопустимый SIP-адрес.</string>
 </resources>

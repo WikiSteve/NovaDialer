@@ -238,4 +238,11 @@
     <string name="messages_send">Saada</string>
     <string name="msg_err_invalid_target">Sisesta kehtiv SIP URI või number</string>
     <string name="msg_err_empty_body">Sõnum ei tohi olla tühi</string>
+    <string name="enter_number_or_sip">Sisesta number või SIP-aadress</string>
+    <string name="dialpad_keyboard_open">Sisesta SIP-aadress</string>
+    <string name="dialpad_keypad_open">Näita klaviatuuri</string>
+    <string name="resolved_target_hint">Helistatakse %1$s</string>
+    <string name="sip_uri_needs_sip_line">SIP-aadressid vajavad SIP-konto liini</string>
+    <string name="route_err_invalid_number_for_sim">„%1$s” ei ole SIM-kõne jaoks sobiv number.</string>
+    <string name="route_err_invalid_sip_target">„%1$s” ei ole kehtiv SIP-aadress.</string>
 </resources>

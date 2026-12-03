@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,10 +26,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -52,17 +58,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +93,7 @@ import org.novadialer.phone.model.ListTapBehavior
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.routing.CallRouter
 import org.novadialer.phone.routing.EmergencyNumberDetector
+import org.novadialer.phone.routing.SipTarget
 
 private data class DialKey(val digit: String, val letters: String, val tone: Int)
 
@@ -124,22 +138,32 @@ fun DialpadSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var number by remember(initialNumber) { mutableStateOf(initialNumber) }
+    var number by rememberSaveable(initialNumber) { mutableStateOf(initialNumber) }
+    var keyboardMode by rememberSaveable { mutableStateOf(false) }
     var showLineMenu by remember { mutableStateOf(false) }
+    var lineMenuSipOnly by remember { mutableStateOf(false) }
     var sessionPickedLine by remember { mutableStateOf(false) }
     val view = LocalView.current
+    val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val numberScrollState = rememberScrollState()
 
-    // Never let the Android soft keyboard steal focus from the numeric dialpad (e.g. from the top search bar)
-    LaunchedEffect(Unit) {
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
+    // Keep soft keyboard strictly hidden in numeric keypad mode; only show it when user toggles ABC keyboard mode
+    LaunchedEffect(keyboardMode) {
+        if (keyboardMode) {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        } else {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
     }
 
     LaunchedEffect(number) {
-        numberScrollState.scrollTo(numberScrollState.maxValue)
+        if (!keyboardMode) {
+            numberScrollState.scrollTo(numberScrollState.maxValue)
+        }
     }
 
     val toneGen = remember {
@@ -167,10 +191,25 @@ fun DialpadSheet(
         emergencyDetector.isEmergencyNumber(emergencyCandidate)
     val showEmergencyOverrideNotice = isEmergencyNumber && forceEmergencyViaSim && selectedSip != null
 
-    // Fast T9 / digits suggestion using pre-indexed fields (zero allocations per contact)
+    val isSipLikeInput = remember(number) { SipTarget.looksLikeSipTarget(number) }
+    val sipNeedsLine = callButtonMode == DialpadCallButtonMode.SELECTED_LINE &&
+        selectedSim != null && isSipLikeInput
+    val previewSip = selectedSip ?: enabledSips.singleOrNull()
+    val resolvedPreview = remember(number, previewSip?.accountId, previewSip?.domain) {
+        if (previewSip == null || number.isBlank()) null
+        else (SipTarget.resolve(number, previewSip.domain) as? SipTarget.Result.Resolved)
+            ?.takeIf { it.uri != number.trim() }
+    }
+    val showResolvedPreview = resolvedPreview != null &&
+        !(isEmergencyNumber && forceEmergencyViaSim) &&
+        (selectedSip != null || (callButtonMode == DialpadCallButtonMode.SIM_AND_SIP && isSipLikeInput))
+
+    // Fast T9 / digits suggestion using pre-indexed fields (zero allocations per contact).
+    // Only numeric queries participate; SIP addresses/names are not T9 input.
     val quickMatches = remember(number, contacts) {
+        val numericOnly = number.all { it in '0'..'9' || it == '+' || it == '*' || it == '#' }
         val digits = number.filter { it in '0'..'9' }
-        if (digits.length < 2) emptyList()
+        if (!numericOnly || digits.length < 2) emptyList()
         else buildList(2) {
             for (c in contacts) {
                 if (c.digitsOnly.contains(digits) || c.t9Name.contains(digits)) {
@@ -182,7 +221,10 @@ fun DialpadSheet(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            keyboardController?.hide()
+            onDismiss()
+        },
         sheetState = sheetState,
         scrimColor = if (skin == DialpadSkin.MINIMAL_FLAT) {
             Color.Black.copy(alpha = 0.20f)
@@ -198,6 +240,7 @@ fun DialpadSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -220,7 +263,10 @@ fun DialpadSheet(
                     color = pillContainerColor,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable { showLineMenu = true }
+                        .clickable {
+                            lineMenuSipOnly = false
+                            showLineMenu = true
+                        }
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -271,9 +317,12 @@ fun DialpadSheet(
 
                 DropdownMenu(
                     expanded = showLineMenu,
-                    onDismissRequest = { showLineMenu = false }
+                    onDismissRequest = {
+                        showLineMenu = false
+                        lineMenuSipOnly = false
+                    }
                 ) {
-                    if (lines.sims.isNotEmpty()) {
+                    if (!lineMenuSipOnly && lines.sims.isNotEmpty()) {
                         Text(
                             text = stringResource(R.string.section_sim_cards),
                             style = MaterialTheme.typography.labelSmall,
@@ -310,12 +359,13 @@ fun DialpadSheet(
                                     sessionPickedLine = true
                                     onSelectLine(sim.id)
                                     showLineMenu = false
+                                    lineMenuSipOnly = false
                                 }
                             )
                         }
                     }
 
-                    if (lines.sims.isNotEmpty() && enabledSips.isNotEmpty()) {
+                    if (!lineMenuSipOnly && lines.sims.isNotEmpty() && enabledSips.isNotEmpty()) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     }
 
@@ -356,15 +406,26 @@ fun DialpadSheet(
                                     sessionPickedLine = true
                                     onSelectLine(sip.id)
                                     showLineMenu = false
+                                    lineMenuSipOnly = false
                                 }
                             )
                         }
                     }
 
-                    if (lines.sims.isEmpty() && enabledSips.isEmpty()) {
+                    if (enabledSips.isEmpty() && (lineMenuSipOnly || lines.sims.isEmpty())) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.no_lines_available)) },
-                            onClick = { showLineMenu = false }
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (lineMenuSipOnly) R.string.sip_uri_needs_sip_line
+                                        else R.string.no_lines_available
+                                    )
+                                )
+                            },
+                            onClick = {
+                                showLineMenu = false
+                                lineMenuSipOnly = false
+                            }
                         )
                     }
                 }
@@ -396,8 +457,40 @@ fun DialpadSheet(
                 }
             }
 
+            if (sipNeedsLine) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            lineMenuSipOnly = true
+                            showLineMenu = true
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.AlternateEmail,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.sip_uri_needs_sip_line),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
             // Compact T9 suggestion strip
-            if (quickMatches.isNotEmpty()) {
+            if (!keyboardMode && quickMatches.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -446,35 +539,122 @@ fun DialpadSheet(
                         .height(60.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Balancing spacer keeps dialed digits dead-center when backspace button appears
+                    // Balancing spacer keeps dialed digits centered
                     if (number.isNotEmpty()) {
-                        Spacer(Modifier.width(48.dp))
+                        Spacer(Modifier.width(44.dp))
+                    }
+                    if (keyboardMode) {
+                        BasicTextField(
+                            value = number,
+                            onValueChange = { number = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = if (number.length > 12) 22.sp else 28.sp,
+                                fontWeight = FontWeight.Normal,
+                                textDirection = TextDirection.Ltr,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Go,
+                                autoCorrectEnabled = false,
+                                capitalization = KeyboardCapitalization.None
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onGo = {
+                                    val trimmed = number.trim()
+                                    if (trimmed.isNotEmpty()) {
+                                        val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                                        when {
+                                            selectedSip != null -> onCall(trimmed, selectedSip.id, matchedName)
+                                            enabledSips.size == 1 && SipTarget.looksLikeSipTarget(trimmed) ->
+                                                onCall(trimmed, enabledSips.first().id, matchedName)
+                                            SipTarget.looksLikeSipTarget(trimmed) ->
+                                                onAskLine(trimmed, matchedName, LineTransportKind.SIP)
+                                            selectedSim != null -> onCall(trimmed, selectedSim.id, matchedName)
+                                            else -> onAskLine(trimmed, matchedName, null)
+                                        }
+                                    }
+                                }
+                            ),
+                            decorationBox = { innerTextField ->
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (number.isEmpty()) {
+                                        Text(
+                                            text = stringResource(R.string.enter_number_or_sip),
+                                            style = MaterialTheme.typography.displaySmall.copy(
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Normal,
+                                                textDirection = TextDirection.Ltr
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        innerTextField()
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester)
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(numberScrollState),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = number.ifEmpty { stringResource(R.string.enter_number_or_sip) },
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = when {
+                                        number.isEmpty() -> 20.sp
+                                        number.length > 16 -> 24.sp
+                                        number.length > 12 -> 28.sp
+                                        else -> 32.sp
+                                    },
+                                    fontWeight = FontWeight.Normal,
+                                    textDirection = TextDirection.Ltr
+                                ),
+                                color = if (number.isEmpty()) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(numberScrollState),
-                        contentAlignment = Alignment.Center
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { keyboardMode = !keyboardMode }
                     ) {
-                        Text(
-                            text = number.ifEmpty { stringResource(R.string.enter_number) },
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = when {
-                                    number.length > 16 -> 24.sp
-                                    number.length > 12 -> 28.sp
-                                    else -> 32.sp
-                                },
-                                fontWeight = FontWeight.Normal,
-                                textDirection = TextDirection.Ltr
+                        Icon(
+                            imageVector = if (keyboardMode) Icons.Rounded.Dialpad else Icons.Rounded.Keyboard,
+                            contentDescription = stringResource(
+                                if (keyboardMode) R.string.dialpad_keypad_open
+                                else R.string.dialpad_keyboard_open
                             ),
-                            color = if (number.isEmpty()) {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                     if (number.isNotEmpty()) {
@@ -503,6 +683,24 @@ fun DialpadSheet(
                     }
                 }
 
+                if (showResolvedPreview) {
+                    resolvedPreview?.let { preview ->
+                        Text(
+                            text = stringResource(R.string.resolved_target_hint, preview.uri),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                textDirection = TextDirection.Ltr
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+
+                if (!keyboardMode) {
                 Spacer(Modifier.height(10.dp))
 
                 // Responsive 3x4 T9 Keypad styled by active DialpadSkin
@@ -696,13 +894,15 @@ fun DialpadSheet(
                         }
                     }
                 }
+                }
             }
 
             Spacer(Modifier.height(18.dp))
 
             if (callButtonMode == DialpadCallButtonMode.SIM_AND_SIP) {
                 // Dual explicit Call via SIM & Call via SIP buttons (strict transport separation, zero fallback)
-                val canCallSim = number.isNotBlank() && (lines.sims.isNotEmpty() || (isEmergencyNumber && forceEmergencyViaSim))
+                val canCallSim = number.isNotBlank() && !isSipLikeInput &&
+                    (lines.sims.isNotEmpty() || (isEmergencyNumber && forceEmergencyViaSim))
                 val canCallSip = number.isNotBlank() && enabledSips.isNotEmpty()
 
                 val simBtnLabel = when {
@@ -807,8 +1007,10 @@ fun DialpadSheet(
                 val askOnDial = listTapBehavior == ListTapBehavior.ALWAYS_ASK &&
                     !sessionPickedLine &&
                     !(isEmergencyNumber && forceEmergencyViaSim)
-                val canPlace = number.isNotBlank() && (askOnDial || hasValidSelectedLine || (isEmergencyNumber && forceEmergencyViaSim))
+                val canPlace = number.isNotBlank() && !sipNeedsLine &&
+                    (askOnDial || hasValidSelectedLine || (isEmergencyNumber && forceEmergencyViaSim))
                 val callBtnColor = when {
+                    sipNeedsLine -> MaterialTheme.colorScheme.surfaceContainerHighest
                     isEmergencyNumber && forceEmergencyViaSim -> Color(0xFFD93025)
                     askOnDial -> Color(0xFF1E8E3E)
                     selectedSim != null -> Color(0xFF1E8E3E)
@@ -824,23 +1026,33 @@ fun DialpadSheet(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
 
+                val attemptSingleCall: () -> Unit = {
+                    val trimmed = number.trim()
+                    if (trimmed.isNotEmpty()) {
+                        val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                        when {
+                            sipNeedsLine -> {
+                                lineMenuSipOnly = true
+                                showLineMenu = true
+                            }
+                            askOnDial -> onAskLine(
+                                trimmed,
+                                matchedName,
+                                if (isSipLikeInput) LineTransportKind.SIP else null
+                            )
+                            !hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim) -> {
+                                lineMenuSipOnly = isSipLikeInput
+                                showLineMenu = true
+                            }
+                            else -> onCall(trimmed, selectedLineId, matchedName)
+                        }
+                    }
+                }
+
                 if (skin == DialpadSkin.MINIMAL_FLAT || skin == DialpadSkin.CLASSIC_CIRCLES) {
                     // Clean floating circular Call button (OxygenOS / Classic look)
                     Button(
-                        onClick = {
-                            val trimmed = number.trim()
-                            if (trimmed.isEmpty()) return@Button
-                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
-                            if (askOnDial) {
-                                onAskLine(trimmed, matchedName, null)
-                                return@Button
-                            }
-                            if (!hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim)) {
-                                showLineMenu = true
-                                return@Button
-                            }
-                            onCall(trimmed, selectedLineId, matchedName)
-                        },
+                        onClick = attemptSingleCall,
                         enabled = number.isNotBlank(),
                         shape = CircleShape,
                         contentPadding = PaddingValues(0.dp),
@@ -851,27 +1063,14 @@ fun DialpadSheet(
                         modifier = Modifier.size(62.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Call,
+                            imageVector = if (sipNeedsLine) Icons.Rounded.AlternateEmail else Icons.Rounded.Call,
                             contentDescription = stringResource(R.string.call),
                             modifier = Modifier.size(28.dp)
                         )
                     }
                 } else {
                     Button(
-                        onClick = {
-                            val trimmed = number.trim()
-                            if (trimmed.isEmpty()) return@Button
-                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
-                            if (askOnDial) {
-                                onAskLine(trimmed, matchedName, null)
-                                return@Button
-                            }
-                            if (!hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim)) {
-                                showLineMenu = true
-                                return@Button
-                            }
-                            onCall(trimmed, selectedLineId, matchedName)
-                        },
+                        onClick = attemptSingleCall,
                         enabled = number.isNotBlank(),
                         shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -884,6 +1083,7 @@ fun DialpadSheet(
                     ) {
                         Icon(
                             imageVector = when {
+                                sipNeedsLine -> Icons.Rounded.AlternateEmail
                                 askOnDial -> Icons.Rounded.Call
                                 selectedSim != null -> Icons.Rounded.SimCard
                                 selectedSip != null -> Icons.Rounded.AlternateEmail
@@ -895,6 +1095,7 @@ fun DialpadSheet(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = when {
+                                sipNeedsLine -> stringResource(R.string.select_line)
                                 isEmergencyNumber && forceEmergencyViaSim -> stringResource(R.string.call)
                                 askOnDial -> stringResource(R.string.call)
                                 hasValidSelectedLine -> stringResource(R.string.call_via_line, currentLineLabel)

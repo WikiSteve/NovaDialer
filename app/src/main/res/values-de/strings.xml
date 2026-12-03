@@ -238,4 +238,11 @@
     <string name="messages_send">Senden</string>
     <string name="msg_err_invalid_target">Gültige SIP-URI oder Nummer eingeben</string>
     <string name="msg_err_empty_body">Nachricht darf nicht leer sein</string>
+    <string name="enter_number_or_sip">Nummer oder SIP-Adresse eingeben</string>
+    <string name="dialpad_keyboard_open">SIP-Adresse eingeben</string>
+    <string name="dialpad_keypad_open">Tastatur anzeigen</string>
+    <string name="resolved_target_hint">Anruf an %1$s</string>
+    <string name="sip_uri_needs_sip_line">SIP-Adressen benötigen eine SIP-Konto-Leitung</string>
+    <string name="route_err_invalid_number_for_sim">„%1$s“ ist keine gültige Nummer für einen SIM-Anruf.</string>
+    <string name="route_err_invalid_sip_target">„%1$s“ ist keine gültige SIP-Adresse.</string>
 </resources>

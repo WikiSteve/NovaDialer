@@ -98,6 +98,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,6 +135,7 @@ import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.UnifiedCallRecord
 import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.routing.ListTapDecision
+import org.novadialer.phone.routing.SipTarget
 import org.novadialer.phone.routing.TapSource
 import org.novadialer.phone.service.CallPlacementResult
 import org.novadialer.phone.service.CustomRingbackManager
@@ -218,7 +220,16 @@ class MainActivity : ComponentActivity() {
         val data = intent.data ?: return
         val scheme = data.scheme?.lowercase().orEmpty()
         if (scheme == "tel" || scheme == "sip" || scheme == "sips") {
-            val raw = Uri.decode(data.schemeSpecificPart.orEmpty()).trim()
+            val ssp = data.schemeSpecificPart.orEmpty().trim()
+            // Never Uri.decode a SIP scheme-specific part: it can turn %40 into '@' and change
+            // the parsed user/host. Keep the scheme so external sips: links are not downgraded.
+            val raw = when (scheme) {
+                "sip", "sips" ->
+                    if (ssp.startsWith("sip:", ignoreCase = true) ||
+                        ssp.startsWith("sips:", ignoreCase = true)
+                    ) ssp else "$scheme:$ssp"
+                else -> Uri.decode(ssp)
+            }
             if (raw.isNotBlank()) {
                 intentEvents.value = IncomingIntentEvent(dialNumber = raw, openLinePicker = false)
             }
@@ -262,10 +273,10 @@ private fun NovaDialerMainScreen(
     var selectedRecentKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedContactForCard by remember { mutableStateOf<DeviceContact?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    var showDialpad by remember {
+    var showDialpad by rememberSaveable {
         mutableStateOf(app.settingsRepository.current.openDialpadOnStart && incomingEvent == null)
     }
-    var dialpadNumber by remember { mutableStateOf("") }
+    var dialpadNumber by rememberSaveable { mutableStateOf("") }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showAddFavoriteDialog by remember { mutableStateOf(false) }
     var activeMessageThreadKey by remember { mutableStateOf<String?>(null) }
@@ -984,7 +995,7 @@ private fun NovaDialerMainScreen(
         LinePickerDialog(
             targetDisplay = pick.displayName.ifBlank { pick.number },
             lines = availableLines,
-            filterKind = pick.filterKind,
+            filterKind = pick.filterKind ?: if (SipTarget.looksLikeSipTarget(pick.number)) LineTransportKind.SIP else null,
             onSelectLine = { chosenLine ->
                 pendingLinePick = null
                 val result = app.callCoordinator.placeCall(pick.number, chosenLine, pick.displayName)

@@ -238,4 +238,11 @@
     <string name="messages_send">Lähetä</string>
     <string name="msg_err_invalid_target">Anna kelvollinen SIP URI tai numero</string>
     <string name="msg_err_empty_body">Viesti ei voi olla tyhjä</string>
+    <string name="enter_number_or_sip">Anna numero tai SIP-osoite</string>
+    <string name="dialpad_keyboard_open">Anna SIP-osoite</string>
+    <string name="dialpad_keypad_open">Näytä näppäimistö</string>
+    <string name="resolved_target_hint">Soitetaan %1$s</string>
+    <string name="sip_uri_needs_sip_line">SIP-osoitteet edellyttävät SIP-tilin linjaa</string>
+    <string name="route_err_invalid_number_for_sim">”%1$s” ei ole kelvollinen SIM-puhelun numero.</string>
+    <string name="route_err_invalid_sip_target">”%1$s” ei ole kelvollinen SIP-osoite.</string>
 </resources>

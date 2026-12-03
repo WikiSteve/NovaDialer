@@ -434,7 +434,7 @@ class UnifiedCallCoordinator(
         RouteError.EmptyNumber -> appContext.getString(R.string.route_err_empty_number)
         RouteError.NoLineSelected -> appContext.getString(R.string.route_err_no_line)
         is RouteError.InvalidNumberForSim ->
-            appContext.getString(R.string.route_err_sim_unavailable, error.number)
+            appContext.getString(R.string.route_err_invalid_number_for_sim, error.number)
         is RouteError.SimUnavailable ->
             appContext.getString(R.string.route_err_sim_unavailable, error.requestedHandleId)
         is RouteError.SipAccountNotFound ->
@@ -446,6 +446,8 @@ class UnifiedCallCoordinator(
             val detailSuffix = if (error.detail.isNotBlank()) " — ${error.detail}" else ""
             appContext.getString(R.string.route_err_sip_offline, error.accountLabel, "$stateLabel$detailSuffix")
         }
+        is RouteError.InvalidSipTarget ->
+            appContext.getString(R.string.route_err_invalid_sip_target, error.input)
     }
 
     // ---------------------------------------------------------------- Unified In-Call Actions
