@@ -22,7 +22,10 @@ data class AppSettings(
     val nothingGlyphEnabled: Boolean = true,
     val customRingbackEnabled: Boolean = false,
     val customRingbackPath: String? = null,
-    val customRingbackName: String? = null
+    val customRingbackName: String? = null,
+    val embeddedTailscaleEnabled: Boolean = false,
+    val embeddedTailscaleHostname: String = "novadialer",
+    val embeddedTailscaleControlUrl: String = ""
 ) {
     val routingPolicy: RoutingPolicy
         get() = RoutingPolicy(
@@ -58,7 +61,10 @@ class SettingsRepository(context: Context) {
         nothingGlyphEnabled = prefs.getBoolean(KEY_GLYPH_ENABLED, true),
         customRingbackEnabled = prefs.getBoolean(KEY_RINGBACK_ENABLED, false),
         customRingbackPath = prefs.getString(KEY_RINGBACK_PATH, null),
-        customRingbackName = prefs.getString(KEY_RINGBACK_NAME, null)
+        customRingbackName = prefs.getString(KEY_RINGBACK_NAME, null),
+        embeddedTailscaleEnabled = prefs.getBoolean(KEY_EMBEDDED_TS_ENABLED, false),
+        embeddedTailscaleHostname = prefs.getString(KEY_EMBEDDED_TS_HOSTNAME, "novadialer").orEmpty().ifBlank { "novadialer" },
+        embeddedTailscaleControlUrl = prefs.getString(KEY_EMBEDDED_TS_CONTROL_URL, "").orEmpty()
     )
 
     fun setThemeMode(mode: ThemeMode) {
@@ -125,6 +131,24 @@ class SettingsRepository(context: Context) {
         )
     }
 
+    fun setEmbeddedTailscaleEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_EMBEDDED_TS_ENABLED, enabled).apply()
+        _settings.value = _settings.value.copy(embeddedTailscaleEnabled = enabled)
+    }
+
+    fun setEmbeddedTailscaleConfig(hostname: String, controlUrl: String) {
+        val cleanHost = hostname.trim().ifBlank { "novadialer" }
+        val cleanControl = controlUrl.trim()
+        prefs.edit()
+            .putString(KEY_EMBEDDED_TS_HOSTNAME, cleanHost)
+            .putString(KEY_EMBEDDED_TS_CONTROL_URL, cleanControl)
+            .apply()
+        _settings.value = _settings.value.copy(
+            embeddedTailscaleHostname = cleanHost,
+            embeddedTailscaleControlUrl = cleanControl
+        )
+    }
+
     companion object {
         private const val PREFS_NAME = "novadialer_settings"
         private const val KEY_THEME_MODE = "theme_mode"
@@ -138,5 +162,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_RINGBACK_ENABLED = "custom_ringback_enabled"
         private const val KEY_RINGBACK_PATH = "custom_ringback_path"
         private const val KEY_RINGBACK_NAME = "custom_ringback_name"
+        private const val KEY_EMBEDDED_TS_ENABLED = "embedded_ts_enabled"
+        private const val KEY_EMBEDDED_TS_HOSTNAME = "embedded_ts_hostname"
+        private const val KEY_EMBEDDED_TS_CONTROL_URL = "embedded_ts_control_url"
     }
 }

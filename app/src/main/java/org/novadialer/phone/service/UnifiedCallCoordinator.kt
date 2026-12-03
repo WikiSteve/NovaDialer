@@ -71,7 +71,8 @@ class UnifiedCallCoordinator(
     private val sipAccountRepository: SipAccountRepository,
     private val settingsRepository: SettingsRepository,
     private val callLogRepository: UnifiedCallLogRepository,
-    val glyphManager: NothingGlyphManager
+    val glyphManager: NothingGlyphManager,
+    private val embeddedTailscaleRelayProvider: (host: String, port: Int, transport: String) -> Int? = { _, _, _ -> null }
 ) : VoipEngineListener {
 
     private val appContext = context.applicationContext
@@ -545,7 +546,13 @@ class UnifiedCallCoordinator(
     private fun ensureEngine(): LinphoneEngine? {
         engine?.let { return it }
         return try {
-            LinphoneEngine(appContext, this).also {
+            LinphoneEngine(appContext, this) { acc ->
+                val host = acc.outboundProxy.trim().ifBlank { acc.domain.trim() }
+                    .removePrefix("sip:")
+                    .removePrefix("sips:")
+                    .substringBefore(':')
+                embeddedTailscaleRelayProvider(host, acc.port, acc.transport.name)
+            }.also {
                 engine = it
                 engineInitError = null
             }

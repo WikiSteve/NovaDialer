@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">غير متصل — افتح Tailscale للوصول إلى بدالة Tailnet</string>
     <string name="tailscale_not_installed">تطبيق Tailscale غير مثبت (يدعم 100.x و .ts.net)</string>
     <string name="tailscale_open">فتح</string>
+    <string name="ts_embedded_title">Tailscale مدمج (بدون حجز VPN)</string>
+    <string name="ts_embedded_subtitle">شبكة داخل NovaDialer — متوافقة مع تطبيقات VPN الأخرى</string>
+    <string name="ts_embedded_starting">جارٍ الاتصال بـ Tailnet…</string>
+    <string name="ts_embedded_needs_login">سجّل الدخول لربط هذا الجهاز بشبكة Tailnet</string>
+    <string name="ts_embedded_connected">متصل (%1$s) • بدون حجز VPN</string>
+    <string name="ts_embedded_error">خطأ: %1$s</string>
+    <string name="ts_embedded_sign_in">تسجيل الدخول</string>
+    <string name="ts_embedded_configure">إعداد</string>
+    <string name="ts_embedded_config_title">إعدادات Tailscale المدمج</string>
+    <string name="ts_embedded_hostname_hint">اسم الجهاز (مثل novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">مفتاح المصادقة (اختياري، مشفر في Keystore)</string>
+    <string name="ts_embedded_control_url_hint">رابط Control / Headscale مخصص (اختياري)</string>
+    <string name="ts_embedded_logout">تسجيل الخروج</string>
+    <string name="sip_use_embedded_ts_title">التوجيه عبر Tailscale المدمج</string>
+    <string name="sip_use_embedded_ts_subtitle">الاتصال بـ PBX عبر Tailnet دون استخدام VPN في Android</string>
 </resources>

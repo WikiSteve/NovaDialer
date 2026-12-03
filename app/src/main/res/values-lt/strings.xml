@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">Atsijungta — atidarykite Tailscale dėl Tailnet PBX</string>
     <string name="tailscale_not_installed">Tailscale programėlė nerasta (palaiko 100.x ir .ts.net)</string>
     <string name="tailscale_open">Atidaryti</string>
+    <string name="ts_embedded_title">Integruotas Tailscale (be VPN lizdo)</string>
+    <string name="ts_embedded_subtitle">Userspace tinklas NovaDialer viduje — veikia su kitais VPN</string>
+    <string name="ts_embedded_starting">Jungiamasi prie Tailnet…</string>
+    <string name="ts_embedded_needs_login">Prisijunkite, kad susietumėte įrenginį su Tailnet</string>
+    <string name="ts_embedded_connected">Prisijungta (%1$s) • VPN lizdas laisvas</string>
+    <string name="ts_embedded_error">Klaida: %1$s</string>
+    <string name="ts_embedded_sign_in">Prisijungti</string>
+    <string name="ts_embedded_configure">Nustatyti</string>
+    <string name="ts_embedded_config_title">Integruoto Tailscale nustatymai</string>
+    <string name="ts_embedded_hostname_hint">Įrenginio vardas (pvz., novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">Auth raktas (neprivaloma, šifruojama Keystore)</string>
+    <string name="ts_embedded_control_url_hint">Savas Control / Headscale URL (neprivaloma)</string>
+    <string name="ts_embedded_logout">Atsijungti</string>
+    <string name="sip_use_embedded_ts_title">Nukreipti per integruotą Tailscale</string>
+    <string name="sip_use_embedded_ts_subtitle">Jungtis prie Tailnet PBX neužimant Android VPN lizdo</string>
 </resources>

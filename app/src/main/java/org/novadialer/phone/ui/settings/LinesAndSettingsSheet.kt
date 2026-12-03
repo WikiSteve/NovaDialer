@@ -96,6 +96,8 @@ import org.novadialer.phone.model.SimLineDescriptor
 import org.novadialer.phone.model.SipAccount
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.ThemeMode
+import org.novadialer.phone.network.EmbeddedTailscaleState
+import org.novadialer.phone.network.EmbeddedTailscaleStatus
 import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.network.TailscaleStatus
 
@@ -107,8 +109,14 @@ fun LinesAndSettingsSheet(
     statuses: Map<String, AccountStatus>,
     sipLogsFlow: StateFlow<List<String>>,
     tailscaleStatus: TailscaleStatus,
+    embeddedTailscaleStatus: EmbeddedTailscaleStatus,
+    currentTailscaleAuthKey: String,
     onRefreshTailscale: () -> Unit,
     onOpenTailscale: () -> Unit,
+    onToggleEmbeddedTailscale: (Boolean) -> Unit,
+    onOpenEmbeddedTailscaleLogin: () -> Unit,
+    onConfigureEmbeddedTailscale: (hostname: String, authKey: String, controlUrl: String) -> Unit,
+    onLogoutEmbeddedTailscale: () -> Unit,
     settings: AppSettings,
     isDefaultDialer: Boolean,
     onRequestDefaultDialer: () -> Unit,
@@ -137,6 +145,7 @@ fun LinesAndSettingsSheet(
     var showEmergencyConfirm by remember { mutableStateOf(false) }
     var showSipLogs by remember { mutableStateOf(false) }
     var showFaq by remember { mutableStateOf(false) }
+    var showEmbeddedTsConfig by remember { mutableStateOf(false) }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -253,61 +262,123 @@ fun LinesAndSettingsSheet(
                 Spacer(Modifier.height(14.dp))
             }
 
-            // Tailscale VPN Mesh Integration Card
+            // Built-in Userspace Tailscale (tsnet) + System Tailscale Card
             item(key = "tailscale_card", contentType = "banner") {
-                val tsColor = if (tailscaleStatus.isConnected) Color(0xFF34A853) else MaterialTheme.colorScheme.outline
+                val embState = embeddedTailscaleStatus.state
+                val tsDotColor = when {
+                    embState == EmbeddedTailscaleState.RUNNING -> Color(0xFF34A853)
+                    embState == EmbeddedTailscaleState.STARTING -> Color(0xFFFBBC04)
+                    embState == EmbeddedTailscaleState.NEEDS_LOGIN -> Color(0xFFFF9800)
+                    embState == EmbeddedTailscaleState.ERROR -> MaterialTheme.colorScheme.error
+                    tailscaleStatus.isConnected -> Color(0xFF34A853)
+                    else -> MaterialTheme.colorScheme.outline
+                }
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Rounded.VpnLock,
-                            contentDescription = null,
-                            tint = if (tailscaleStatus.isConnected) Color(0xFF34A853) else MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Rounded.VpnLock,
+                                contentDescription = null,
+                                tint = if (embState == EmbeddedTailscaleState.RUNNING || tailscaleStatus.isConnected) {
+                                    Color(0xFF34A853)
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(R.string.ts_embedded_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(tsDotColor)
+                                    )
+                                }
+                                val statusText = when (embState) {
+                                    EmbeddedTailscaleState.RUNNING ->
+                                        stringResource(
+                                            R.string.ts_embedded_connected,
+                                            embeddedTailscaleStatus.tailscaleIp.ifBlank { "100.x" }
+                                        )
+                                    EmbeddedTailscaleState.STARTING ->
+                                        stringResource(R.string.ts_embedded_starting)
+                                    EmbeddedTailscaleState.NEEDS_LOGIN ->
+                                        stringResource(R.string.ts_embedded_needs_login)
+                                    EmbeddedTailscaleState.ERROR ->
+                                        stringResource(
+                                            R.string.ts_embedded_error,
+                                            embeddedTailscaleStatus.detail.ifBlank { "error" }
+                                        )
+                                    EmbeddedTailscaleState.STOPPED -> when {
+                                        tailscaleStatus.isConnected && tailscaleStatus.tailscaleIp != null ->
+                                            stringResource(R.string.tailscale_connected, tailscaleStatus.tailscaleIp)
+                                        else ->
+                                            stringResource(R.string.ts_embedded_subtitle)
+                                    }
+                                }
                                 Text(
-                                    text = stringResource(R.string.tailscale_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(tsColor)
+                                    text = statusText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (embState == EmbeddedTailscaleState.ERROR) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            val statusText = when {
-                                tailscaleStatus.isConnected && tailscaleStatus.tailscaleIp != null ->
-                                    stringResource(R.string.tailscale_connected, tailscaleStatus.tailscaleIp)
-                                tailscaleStatus.isInstalled ->
-                                    stringResource(R.string.tailscale_disconnected)
-                                else ->
-                                    stringResource(R.string.tailscale_not_installed)
-                            }
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                            Spacer(Modifier.width(8.dp))
+                            Switch(
+                                checked = settings.embeddedTailscaleEnabled,
+                                onCheckedChange = onToggleEmbeddedTailscale
                             )
                         }
-                        IconButton(onClick = onRefreshTailscale, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        if (tailscaleStatus.isInstalled) {
-                            TextButton(onClick = onOpenTailscale) {
-                                Text(stringResource(R.string.tailscale_open))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (embState == EmbeddedTailscaleState.NEEDS_LOGIN && embeddedTailscaleStatus.loginUrl.isNotBlank()) {
+                                Button(
+                                    onClick = onOpenEmbeddedTailscaleLogin,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Text(stringResource(R.string.ts_embedded_sign_in))
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { showEmbeddedTsConfig = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(stringResource(R.string.ts_embedded_configure))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (tailscaleStatus.isInstalled && !settings.embeddedTailscaleEnabled) {
+                                IconButton(onClick = onRefreshTailscale, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                                TextButton(onClick = onOpenTailscale) {
+                                    Text(stringResource(R.string.tailscale_open))
+                                }
                             }
                         }
                     }
@@ -455,14 +526,14 @@ fun LinesAndSettingsSheet(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
-                                    if (TailscaleMonitor.isTailscaleAddress(acc.domain)) {
+                                    if (acc.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(acc.domain)) {
                                         Spacer(Modifier.width(6.dp))
                                         Surface(
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.tertiaryContainer
                                         ) {
                                             Text(
-                                                text = "Tailnet",
+                                                text = if (acc.useEmbeddedTailscale) "tsnet" else "Tailnet",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -850,6 +921,82 @@ fun LinesAndSettingsSheet(
         )
     }
 
+    // Embedded Tailscale Settings Dialog
+    if (showEmbeddedTsConfig) {
+        var hostname by remember { mutableStateOf(settings.embeddedTailscaleHostname) }
+        var authKey by remember { mutableStateOf(currentTailscaleAuthKey) }
+        var controlUrl by remember { mutableStateOf(settings.embeddedTailscaleControlUrl) }
+        var showKey by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showEmbeddedTsConfig = false },
+            title = { Text(stringResource(R.string.ts_embedded_config_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = hostname,
+                        onValueChange = { hostname = it },
+                        label = { Text(stringResource(R.string.ts_embedded_hostname_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = authKey,
+                        onValueChange = { authKey = it },
+                        label = { Text(stringResource(R.string.ts_embedded_auth_key_hint)) },
+                        singleLine = true,
+                        visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showKey = !showKey }) {
+                                Icon(
+                                    imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = null
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = controlUrl,
+                        onValueChange = { controlUrl = it },
+                        label = { Text(stringResource(R.string.ts_embedded_control_url_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onConfigureEmbeddedTailscale(hostname, authKey, controlUrl)
+                    showEmbeddedTsConfig = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (embeddedTailscaleStatus.state == EmbeddedTailscaleState.RUNNING) {
+                        TextButton(onClick = {
+                            onLogoutEmbeddedTailscale()
+                            showEmbeddedTsConfig = false
+                        }) {
+                            Text(
+                                stringResource(R.string.ts_embedded_logout),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    TextButton(onClick = { showEmbeddedTsConfig = false }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
+            }
+        )
+    }
+
     // FAQ & Privacy Dialog
     if (showFaq) {
         AlertDialog(
@@ -969,6 +1116,7 @@ private fun SipAccountEditorDialog(
     var transport by remember { mutableStateOf(existing?.transport ?: preset.defaultTransport) }
     var authUsername by remember { mutableStateOf(existing?.authUsername ?: "") }
     var outboundProxy by remember { mutableStateOf(existing?.outboundProxy ?: "") }
+    var useEmbeddedTailscale by remember { mutableStateOf(existing?.useEmbeddedTailscale ?: false) }
     var showPassword by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -1005,6 +1153,7 @@ private fun SipAccountEditorDialog(
                                 if (p.defaultDomain.isNotEmpty()) domain = p.defaultDomain
                                 port = p.defaultPort.toString()
                                 transport = p.defaultTransport
+                                useEmbeddedTailscale = (p == ProviderPreset.TAILSCALE_PBX)
                                 if (displayName.isBlank() && p != ProviderPreset.CUSTOM) {
                                     displayName = p.brandName
                                 }
@@ -1090,6 +1239,12 @@ private fun SipAccountEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                SettingSwitchRow(
+                    title = stringResource(R.string.sip_use_embedded_ts_title),
+                    subtitle = stringResource(R.string.sip_use_embedded_ts_subtitle),
+                    checked = useEmbeddedTailscale,
+                    onCheckedChange = { useEmbeddedTailscale = it }
+                )
             }
         },
         confirmButton = {
@@ -1112,7 +1267,8 @@ private fun SipAccountEditorDialog(
                         port = parsedPort,
                         outboundProxy = outboundProxy.trim(),
                         transport = transport,
-                        preset = preset
+                        preset = preset,
+                        useEmbeddedTailscale = useEmbeddedTailscale
                     )
                     onSave(acc)
                 }

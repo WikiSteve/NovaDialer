@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">未连接 — 打开 Tailscale 以访问 Tailnet PBX</string>
     <string name="tailscale_not_installed">未检测到 Tailscale 应用（支持 100.x 与 .ts.net）</string>
     <string name="tailscale_open">打开</string>
+    <string name="ts_embedded_title">内置 Tailscale（不占 VPN 槽位）</string>
+    <string name="ts_embedded_subtitle">NovaDialer 内置用户态节点 — 可与其他 VPN 应用同时使用</string>
+    <string name="ts_embedded_starting">正在连接 Tailnet…</string>
+    <string name="ts_embedded_needs_login">请登录以将此设备关联到您的 Tailnet</string>
+    <string name="ts_embedded_connected">已连接 (%1$s) • 未占用 VPN 槽位</string>
+    <string name="ts_embedded_error">错误：%1$s</string>
+    <string name="ts_embedded_sign_in">登录</string>
+    <string name="ts_embedded_configure">配置</string>
+    <string name="ts_embedded_config_title">内置 Tailscale 设置</string>
+    <string name="ts_embedded_hostname_hint">设备主机名（例如 novadialer）</string>
+    <string name="ts_embedded_auth_key_hint">授权密钥（可选，Keystore 加密存储）</string>
+    <string name="ts_embedded_control_url_hint">自定义 Control / Headscale URL（可选）</string>
+    <string name="ts_embedded_logout">退出登录</string>
+    <string name="sip_use_embedded_ts_title">通过内置 Tailscale 路由</string>
+    <string name="sip_use_embedded_ts_subtitle">不占用 Android VPN 槽位连接 Tailnet PBX</string>
 </resources>

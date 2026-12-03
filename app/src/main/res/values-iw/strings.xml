@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">מנותק — פתח את Tailscale לחיבור למרכזיית Tailnet</string>
     <string name="tailscale_not_installed">אפליקציית Tailscale לא זוהתה (תומך ב-100.x ו-.ts.net)</string>
     <string name="tailscale_open">פתח</string>
+    <string name="ts_embedded_title">Tailscale מובנה (ללא תפיסת VPN)</string>
+    <string name="ts_embedded_subtitle">רשת מובנית בתוך NovaDialer — תואמת לאפליקציות VPN אחרות</string>
+    <string name="ts_embedded_starting">מתחבר ל-Tailnet…</string>
+    <string name="ts_embedded_needs_login">התחבר כדי לקשר מכשיר זה ל-Tailnet שלך</string>
+    <string name="ts_embedded_connected">מחובר (%1$s) • ללא שימוש ב-VPN</string>
+    <string name="ts_embedded_error">שגיאה: %1$s</string>
+    <string name="ts_embedded_sign_in">התחבר</string>
+    <string name="ts_embedded_configure">הגדרות</string>
+    <string name="ts_embedded_config_title">הגדרות Tailscale מובנה</string>
+    <string name="ts_embedded_hostname_hint">שם מארח (למשל novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">מפתח אימות (אופציונלי, מוצפן ב-Keystore)</string>
+    <string name="ts_embedded_control_url_hint">כתובת Control / Headscale מותאמת (אופציונלי)</string>
+    <string name="ts_embedded_logout">התנתק</string>
+    <string name="sip_use_embedded_ts_title">נתב דרך Tailscale מובנה</string>
+    <string name="sip_use_embedded_ts_subtitle">התחבר ל-PBX ב-Tailnet מבלי לתפוס את משבצת ה-VPN באנדרואיד</string>
 </resources>

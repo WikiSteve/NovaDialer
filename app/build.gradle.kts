@@ -112,6 +112,7 @@ dependencies {
         exclude(group = "com.google.firebase")
         exclude(group = "com.google.android.gms")
     }
+    implementation(files("libs/tailscale-bridge.aar"))
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

@@ -55,6 +55,20 @@ class SipAccountRepository(context: Context) {
         _accounts.value = updated
     }
 
+    fun getTailscaleAuthKey(): String {
+        val raw = prefs.getString(KEY_TS_AUTH_KEY_ENC, null) ?: return ""
+        return decrypt(raw).orEmpty()
+    }
+
+    fun setTailscaleAuthKey(authKey: String) {
+        val trimmed = authKey.trim()
+        if (trimmed.isEmpty()) {
+            prefs.edit().remove(KEY_TS_AUTH_KEY_ENC).apply()
+        } else {
+            prefs.edit().putString(KEY_TS_AUTH_KEY_ENC, encrypt(trimmed)).apply()
+        }
+    }
+
     private fun persistAccounts(list: List<SipAccount>) {
         val array = JSONArray()
         list.forEach { acc ->
@@ -71,6 +85,7 @@ class SipAccountRepository(context: Context) {
                     put("transport", acc.transport.name)
                     put("preset", acc.preset.name)
                     put("enabled", acc.enabled)
+                    put("useEmbeddedTailscale", acc.useEmbeddedTailscale)
                     put("registerExpirySec", acc.registerExpirySec)
                     put("keepAliveIntervalSec", acc.keepAliveIntervalSec)
                 }
@@ -105,6 +120,7 @@ class SipAccountRepository(context: Context) {
                                 ProviderPreset.valueOf(obj.optString("preset", "CUSTOM"))
                             }.getOrDefault(ProviderPreset.CUSTOM),
                             enabled = obj.optBoolean("enabled", true),
+                            useEmbeddedTailscale = obj.optBoolean("useEmbeddedTailscale", false),
                             registerExpirySec = obj.optInt("registerExpirySec", 180),
                             keepAliveIntervalSec = obj.optInt("keepAliveIntervalSec", 25)
                         )
@@ -177,6 +193,7 @@ class SipAccountRepository(context: Context) {
     companion object {
         private const val PREFS_NAME = "novadialer_sip_accounts"
         private const val KEY_ACCOUNTS_ENC = "accounts_enc"
+        private const val KEY_TS_AUTH_KEY_ENC = "ts_auth_key_enc"
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         private const val KEY_ALIAS = "novadialer_sip_key_v1"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">未接続 — Tailnet PBXへ接続するにはTailscaleを開いてください</string>
     <string name="tailscale_not_installed">Tailscaleアプリ未検出（100.x / .ts.net対応）</string>
     <string name="tailscale_open">開く</string>
+    <string name="ts_embedded_title">内蔵 Tailscale (VPN枠を使用しない)</string>
+    <string name="ts_embedded_subtitle">NovaDialer 内のユーザー空間ノード — 他の VPN アプリと併用可能</string>
+    <string name="ts_embedded_starting">Tailnet に接続中…</string>
+    <string name="ts_embedded_needs_login">ログインしてこの端末を Tailnet にリンク</string>
+    <string name="ts_embedded_connected">接続済み (%1$s) • VPN枠未使用</string>
+    <string name="ts_embedded_error">エラー: %1$s</string>
+    <string name="ts_embedded_sign_in">ログイン</string>
+    <string name="ts_embedded_configure">設定</string>
+    <string name="ts_embedded_config_title">内蔵 Tailscale の設定</string>
+    <string name="ts_embedded_hostname_hint">ホスト名 (例: novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">認証キー (任意・Keystore暗号化)</string>
+    <string name="ts_embedded_control_url_hint">カスタム Control / Headscale URL (任意)</string>
+    <string name="ts_embedded_logout">ログアウト</string>
+    <string name="sip_use_embedded_ts_title">内蔵 Tailscale 経由で接続</string>
+    <string name="sip_use_embedded_ts_subtitle">Android の VPN 枠を使わず Tailnet PBX に接続</string>
 </resources>

@@ -209,4 +209,19 @@
     <string name="tailscale_disconnected">Отключено — откройте Tailscale для связи с АТС в Tailnet</string>
     <string name="tailscale_not_installed">Приложение Tailscale не найдено (поддержка 100.x и .ts.net)</string>
     <string name="tailscale_open">Открыть</string>
+    <string name="ts_embedded_title">Встроенный Tailscale (без VPN-слота)</string>
+    <string name="ts_embedded_subtitle">Userspace-узел внутри NovaDialer — работает вместе с другим VPN</string>
+    <string name="ts_embedded_starting">Подключение к Tailnet…</string>
+    <string name="ts_embedded_needs_login">Войдите в браузере, чтобы привязать устройство к Tailnet</string>
+    <string name="ts_embedded_connected">Подключено (%1$s) • VPN-слот свободен</string>
+    <string name="ts_embedded_error">Ошибка: %1$s</string>
+    <string name="ts_embedded_sign_in">Войти</string>
+    <string name="ts_embedded_configure">Настроить</string>
+    <string name="ts_embedded_config_title">Настройки встроенного Tailscale</string>
+    <string name="ts_embedded_hostname_hint">Имя узла (напр. novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">Auth-ключ (необязательно, шифруется в Keystore)</string>
+    <string name="ts_embedded_control_url_hint">Свой Control / Headscale URL (необязательно)</string>
+    <string name="ts_embedded_logout">Выйти</string>
+    <string name="sip_use_embedded_ts_title">Через встроенный Tailscale</string>
+    <string name="sip_use_embedded_ts_subtitle">Подключение к АТС в Tailnet без занятия VPN-слота Android</string>
 </resources>

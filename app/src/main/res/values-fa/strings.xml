@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">قطع — برای اتصال به PBX در Tailnet، برنامه Tailscale را باز کنید</string>
     <string name="tailscale_not_installed">برنامه Tailscale یافت نشد (پشتیبانی از 100.x و .ts.net)</string>
     <string name="tailscale_open">باز کردن</string>
+    <string name="ts_embedded_title">Tailscale داخلی (بدون اشغال VPN)</string>
+    <string name="ts_embedded_subtitle">گره داخلی در NovaDialer — سازگار با سایر برنامه‌های VPN</string>
+    <string name="ts_embedded_starting">در حال اتصال به Tailnet…</string>
+    <string name="ts_embedded_needs_login">برای اتصال این دستگاه به Tailnet وارد شوید</string>
+    <string name="ts_embedded_connected">متصل (%1$s) • بدون اشغال اسلات VPN</string>
+    <string name="ts_embedded_error">خطا: %1$s</string>
+    <string name="ts_embedded_sign_in">ورود</string>
+    <string name="ts_embedded_configure">پیکربندی</string>
+    <string name="ts_embedded_config_title">تنظیمات Tailscale داخلی</string>
+    <string name="ts_embedded_hostname_hint">نام دستگاه (مثلاً novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">کلید احراز هویت (اختیاری، رمزنگاری در Keystore)</string>
+    <string name="ts_embedded_control_url_hint">نشانی سفارشی Control / Headscale (اختیاری)</string>
+    <string name="ts_embedded_logout">خروج</string>
+    <string name="sip_use_embedded_ts_title">مسیریابی از طریق Tailscale داخلی</string>
+    <string name="sip_use_embedded_ts_subtitle">اتصال به PBX در Tailnet بدون اشغال VPN اندروید</string>
 </resources>

@@ -1,0 +1,193 @@
+package org.novadialer.phone.network
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.novadialer.phone.data.SettingsRepository
+import org.novadialer.phone.data.SipAccountRepository
+import org.novadialer.tsbridge.StatusCallback
+import org.novadialer.tsbridge.Tsbridge
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+
+enum class EmbeddedTailscaleState {
+    STOPPED,
+    STARTING,
+    NEEDS_LOGIN,
+    RUNNING,
+    ERROR
+}
+
+@Immutable
+data class EmbeddedTailscaleStatus(
+    val state: EmbeddedTailscaleState = EmbeddedTailscaleState.STOPPED,
+    val tailscaleIp: String = "",
+    val loginUrl: String = "",
+    val detail: String = ""
+) {
+    val isRunning: Boolean
+        get() = state == EmbeddedTailscaleState.RUNNING
+}
+
+/**
+ * Manages the embedded userspace Tailscale node (tsnet via gomobile) inside NovaDialer.
+ * Does NOT use Android's VpnService slot, allowing users to run another VPN app simultaneously.
+ */
+class EmbeddedTailscaleManager(
+    context: Context,
+    private val settingsRepository: SettingsRepository,
+    private val sipAccountRepository: SipAccountRepository,
+    private val onLog: (String) -> Unit,
+    private val onRunningChanged: (Boolean) -> Unit
+) {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val stateDir: File = File(appContext.filesDir, "tsnet-state")
+    private val relayPorts = ConcurrentHashMap<String, Int>()
+
+    private val _status = MutableStateFlow(EmbeddedTailscaleStatus())
+    val status: StateFlow<EmbeddedTailscaleStatus> = _status.asStateFlow()
+
+    @Volatile
+    private var lastRunning = false
+
+    private val bridgeCallback = object : StatusCallback {
+        override fun onStateChanged(state: String?, ip: String?, loginURL: String?, detail: String?) {
+            val mapped = when (state.orEmpty().uppercase()) {
+                "STARTING" -> EmbeddedTailscaleState.STARTING
+                "NEEDS_LOGIN" -> EmbeddedTailscaleState.NEEDS_LOGIN
+                "RUNNING" -> EmbeddedTailscaleState.RUNNING
+                "ERROR" -> EmbeddedTailscaleState.ERROR
+                else -> EmbeddedTailscaleState.STOPPED
+            }
+            val next = EmbeddedTailscaleStatus(
+                state = mapped,
+                tailscaleIp = ip.orEmpty(),
+                loginUrl = loginURL.orEmpty(),
+                detail = detail.orEmpty()
+            )
+            _status.value = next
+
+            val isNowRunning = mapped == EmbeddedTailscaleState.RUNNING
+            if (!isNowRunning) {
+                relayPorts.clear()
+            }
+            if (isNowRunning != lastRunning) {
+                lastRunning = isNowRunning
+                mainHandler.post { onRunningChanged(isNowRunning) }
+            }
+        }
+
+        override fun onLog(line: String?) {
+            if (!line.isNullOrBlank()) {
+                mainHandler.post { onLog("[tsnet] $line") }
+            }
+        }
+    }
+
+    fun startIfEnabled() {
+        if (settingsRepository.current.embeddedTailscaleEnabled) {
+            start()
+        }
+    }
+
+    fun start() {
+        val cfg = settingsRepository.current
+        val authKey = sipAccountRepository.getTailscaleAuthKey()
+        val hostname = cfg.embeddedTailscaleHostname.trim().ifBlank { "novadialer" }
+        val controlUrl = cfg.embeddedTailscaleControlUrl.trim()
+
+        scope.launch {
+            runCatching {
+                if (!stateDir.exists()) stateDir.mkdirs()
+                Tsbridge.start(
+                    stateDir.absolutePath,
+                    hostname,
+                    authKey,
+                    controlUrl,
+                    bridgeCallback
+                )
+            }.onFailure { err ->
+                _status.value = EmbeddedTailscaleStatus(
+                    state = EmbeddedTailscaleState.ERROR,
+                    detail = err.message ?: err.javaClass.simpleName
+                )
+                mainHandler.post {
+                    onLog("[tsnet] failed to start: ${err.message ?: err.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    fun stop() {
+        relayPorts.clear()
+        scope.launch {
+            runCatching { Tsbridge.stop() }
+        }
+    }
+
+    fun logout() {
+        relayPorts.clear()
+        scope.launch {
+            runCatching { Tsbridge.logout() }
+            runCatching { stateDir.deleteRecursively() }
+        }
+    }
+
+    fun restartIfEnabled() {
+        val enabled = settingsRepository.current.embeddedTailscaleEnabled
+        relayPorts.clear()
+        scope.launch {
+            runCatching { Tsbridge.stop() }
+            if (enabled) {
+                start()
+            }
+        }
+    }
+
+    /**
+     * Ensures a local loopback SIP+RTP relay on 127.0.0.1:<port> forwarding to remoteHost:remotePort
+     * over the embedded Tailnet. Returns null if tsnet is not currently RUNNING.
+     */
+    fun ensureSipRelay(remoteHost: String, remotePort: Int, transport: String): Int? {
+        if (_status.value.state != EmbeddedTailscaleState.RUNNING) return null
+        val host = remoteHost.trim()
+        if (host.isEmpty()) return null
+        val normalizedTransport = if (transport.equals("TCP", ignoreCase = true)) "TCP" else "UDP"
+        val key = "${host.lowercase()}:$remotePort:$normalizedTransport"
+        relayPorts[key]?.let { if (it > 0) return it }
+
+        val port = runCatching {
+            Tsbridge.ensureSipRelay(host, remotePort.toLong(), normalizedTransport).toInt()
+        }.getOrDefault(-1)
+
+        if (port > 0) {
+            relayPorts[key] = port
+            return port
+        }
+        return null
+    }
+
+    fun openLoginUrl(context: Context): Boolean {
+        val url = _status.value.loginUrl.trim()
+        if (url.isEmpty()) return false
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+}

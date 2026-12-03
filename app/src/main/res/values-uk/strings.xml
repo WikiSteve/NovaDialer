@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">Відключено — відкрийте Tailscale для АТС у Tailnet</string>
     <string name="tailscale_not_installed">Додаток Tailscale не знайдено (підтримка 100.x та .ts.net)</string>
     <string name="tailscale_open">Відкрити</string>
+    <string name="ts_embedded_title">Вбудований Tailscale (без VPN-слота)</string>
+    <string name="ts_embedded_subtitle">Userspace-вузол усередині NovaDialer — сумісний з іншим VPN</string>
+    <string name="ts_embedded_starting">Підключення до Tailnet…</string>
+    <string name="ts_embedded_needs_login">Увійдіть у браузері, щоб прив\'язати пристрій до Tailnet</string>
+    <string name="ts_embedded_connected">Підключено (%1$s) • VPN-слот вільний</string>
+    <string name="ts_embedded_error">Помилка: %1$s</string>
+    <string name="ts_embedded_sign_in">Увійти</string>
+    <string name="ts_embedded_configure">Налаштувати</string>
+    <string name="ts_embedded_config_title">Налаштування вбудованого Tailscale</string>
+    <string name="ts_embedded_hostname_hint">Ім\'я пристрою (напр. novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">Auth-ключ (необов\'язково, шифрується в Keystore)</string>
+    <string name="ts_embedded_control_url_hint">Власний Control / Headscale URL (необов\'язково)</string>
+    <string name="ts_embedded_logout">Вийти</string>
+    <string name="sip_use_embedded_ts_title">Через вбудований Tailscale</string>
+    <string name="sip_use_embedded_ts_subtitle">Підключення до АТС у Tailnet без використання VPN-слота Android</string>
 </resources>

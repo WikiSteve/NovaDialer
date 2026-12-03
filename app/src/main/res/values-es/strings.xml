@@ -196,4 +196,19 @@
     <string name="tailscale_disconnected">Desconectado — abre Tailscale para PBX en Tailnet</string>
     <string name="tailscale_not_installed">App Tailscale no detectada (soporta 100.x y .ts.net)</string>
     <string name="tailscale_open">Abrir</string>
+    <string name="ts_embedded_title">Tailscale integrado (sin ranura VPN)</string>
+    <string name="ts_embedded_subtitle">Red userspace en NovaDialer — compatible con otras apps VPN</string>
+    <string name="ts_embedded_starting">Conectando a Tailnet…</string>
+    <string name="ts_embedded_needs_login">Inicia sesión para vincular este dispositivo a tu Tailnet</string>
+    <string name="ts_embedded_connected">Conectado (%1$s) • Sin usar ranura VPN</string>
+    <string name="ts_embedded_error">Error: %1$s</string>
+    <string name="ts_embedded_sign_in">Iniciar sesión</string>
+    <string name="ts_embedded_configure">Configurar</string>
+    <string name="ts_embedded_config_title">Ajustes de Tailscale integrado</string>
+    <string name="ts_embedded_hostname_hint">Nombre del dispositivo (ej. novadialer)</string>
+    <string name="ts_embedded_auth_key_hint">Clave de autenticación (opcional, cifrada en Keystore)</string>
+    <string name="ts_embedded_control_url_hint">URL de Control / Headscale personalizada (opcional)</string>
+    <string name="ts_embedded_logout">Cerrar sesión</string>
+    <string name="sip_use_embedded_ts_title">Enrutar por Tailscale integrado</string>
+    <string name="sip_use_embedded_ts_subtitle">Conectar a PBX en Tailnet sin ocupar la ranura VPN de Android</string>
 </resources>

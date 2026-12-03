@@ -35,7 +35,11 @@ interface VoipEngineListener {
  * Zero GMS, zero Firebase, zero push telemetry.
  * Must be created and used on the main thread.
  */
-class LinphoneEngine(context: Context, private val listener: VoipEngineListener) {
+class LinphoneEngine(
+    context: Context,
+    private val listener: VoipEngineListener,
+    private val embeddedTailscaleRelayProvider: (SipAccount) -> Int? = { null }
+) {
 
     private val factory: Factory = Factory.instance()
     private val core: Core
@@ -113,10 +117,18 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
         (accounts.keys - wanted.keys).toList().forEach { removeAccount(it) }
 
         wanted.values.forEach { acc ->
-            val sig = signatureOf(acc)
+            val relayPort = if (acc.useEmbeddedTailscale) embeddedTailscaleRelayProvider(acc) else null
+            if (acc.useEmbeddedTailscale && (relayPort == null || relayPort <= 0)) {
+                removeAccount(acc.id)
+                listener.onRegistrationChanged(
+                    AccountStatus(acc.id, RegistrationState.UNREGISTERED, "Built-in Tailscale offline")
+                )
+                return@forEach
+            }
+            val sig = signatureOf(acc, relayPort)
             if (signatures[acc.id] == sig && accounts.containsKey(acc.id)) return@forEach
             removeAccount(acc.id)
-            addAccount(acc, sig)
+            addAccount(acc, sig, relayPort)
         }
 
         wanted.values.firstOrNull()?.let { first ->
@@ -133,11 +145,17 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
         accounts.keys.toList().forEach { removeAccount(it) }
     }
 
-    private fun addAccount(acc: SipAccount, sig: String) {
+    private fun addAccount(acc: SipAccount, sig: String, embeddedRelayPort: Int? = null) {
         val domain = acc.domain.trim()
         val user = acc.cleanUser
+        val serverUri = if (embeddedRelayPort != null && embeddedRelayPort > 0) {
+            val relayTransport = if (acc.transport == SipTransport.TCP) "tcp" else "udp"
+            "sip:127.0.0.1:$embeddedRelayPort;transport=$relayTransport"
+        } else {
+            serverUriOf(acc)
+        }
         val identity = factory.createAddress("sip:$user@$domain")
-        val server = factory.createAddress(serverUriOf(acc))
+        val server = factory.createAddress(serverUri)
         if (identity == null || server == null) {
             listener.onRegistrationChanged(
                 AccountStatus(acc.id, RegistrationState.ERROR, "Invalid SIP address")
@@ -162,7 +180,7 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
         params.setPushNotificationAllowed(false)
         params.isOutboundProxyEnabled = true
 
-        val isTailnet = TailscaleMonitor.isTailscaleAddress(domain)
+        val isTailnet = acc.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(domain)
         if (!isLocalAddress(domain) && !isTailnet) {
             val natPolicy = core.createNatPolicy()
             natPolicy.stunServer = "stun.zadarma.com"
@@ -170,7 +188,7 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
             natPolicy.setIceEnabled(false)
             params.natPolicy = natPolicy
         } else if (isTailnet) {
-            log("[${acc.effectiveLabel}] Tailscale mesh detected — direct RTP (STUN disabled)")
+            log("[${acc.effectiveLabel}] Tailscale mesh active — direct RTP (STUN disabled)")
         }
 
         val linAccount = core.createAccount(params)
@@ -180,7 +198,11 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
         accountMeta[acc.id] = acc
         signatures[acc.id] = sig
 
-        log("[${acc.effectiveLabel}] REGISTER -> ${serverUriOf(acc)}")
+        if (embeddedRelayPort != null && embeddedRelayPort > 0) {
+            log("[${acc.effectiveLabel}] REGISTER via tsnet ($serverUri -> $domain:${acc.port})")
+        } else {
+            log("[${acc.effectiveLabel}] REGISTER -> $serverUri")
+        }
         listener.onRegistrationChanged(AccountStatus(acc.id, RegistrationState.REGISTERING))
     }
 
@@ -477,9 +499,10 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
         return "sip:$clean@$domain"
     }
 
-    private fun signatureOf(acc: SipAccount): String = listOf(
+    private fun signatureOf(acc: SipAccount, embeddedRelayPort: Int? = null): String = listOf(
         acc.cleanUser, acc.authUsername.trim(), acc.password, acc.domain.trim(), acc.port,
-        acc.outboundProxy.trim(), acc.transport.name, acc.displayName, acc.registerExpirySec
+        acc.outboundProxy.trim(), acc.transport.name, acc.displayName, acc.registerExpirySec,
+        acc.useEmbeddedTailscale, embeddedRelayPort ?: 0
     ).joinToString("|")
 
     private fun isLocalAddress(host: String): Boolean {

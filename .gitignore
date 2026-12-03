@@ -13,5 +13,6 @@ captures/
 .cxx/
 *.apk
 *.aab
+app/libs/*.aar
 .DS_Store
 Thumbs.db

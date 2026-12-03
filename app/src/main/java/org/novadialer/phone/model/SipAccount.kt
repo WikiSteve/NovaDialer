@@ -173,6 +173,7 @@ data class SipAccount(
     val transport: SipTransport = SipTransport.UDP,
     val preset: ProviderPreset = ProviderPreset.CUSTOM,
     val enabled: Boolean = true,
+    val useEmbeddedTailscale: Boolean = false,
     val registerExpirySec: Int = 180,
     val keepAliveIntervalSec: Int = 25
 ) {

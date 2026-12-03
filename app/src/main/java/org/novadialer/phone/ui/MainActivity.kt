@@ -233,6 +233,7 @@ private fun NovaDialerMainScreen(
     val callLogs by app.callLogRepository.callLogs.collectAsState()
     val favorites by app.callLogRepository.favorites.collectAsState()
     val tailscaleStatus by app.tailscaleMonitor.status.collectAsState()
+    val embeddedTsStatus by app.embeddedTailscaleManager.status.collectAsState()
     val strictError by app.callCoordinator.lastStrictError.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(1) }
@@ -310,7 +311,7 @@ private fun NovaDialerMainScreen(
         if (missing.isNotEmpty()) {
             permissionsLauncher.launch(missing.toTypedArray())
         }
-        if (sipAccounts.any { it.enabled }) {
+        if (sipAccounts.any { it.enabled } || settings.embeddedTailscaleEnabled) {
             SipForegroundService.start(context)
         }
     }
@@ -786,8 +787,29 @@ private fun NovaDialerMainScreen(
             statuses = sipStatuses,
             sipLogsFlow = app.callCoordinator.sipLogs,
             tailscaleStatus = tailscaleStatus,
+            embeddedTailscaleStatus = embeddedTsStatus,
+            currentTailscaleAuthKey = app.sipAccountRepository.getTailscaleAuthKey(),
             onRefreshTailscale = { app.tailscaleMonitor.refresh(notifyIfChanged = true) },
             onOpenTailscale = { TailscaleMonitor.launchTailscaleApp(context) },
+            onToggleEmbeddedTailscale = { enable ->
+                app.settingsRepository.setEmbeddedTailscaleEnabled(enable)
+                if (enable) {
+                    SipForegroundService.start(context)
+                    app.embeddedTailscaleManager.start()
+                } else {
+                    app.embeddedTailscaleManager.stop()
+                }
+            },
+            onOpenEmbeddedTailscaleLogin = { app.embeddedTailscaleManager.openLoginUrl(context) },
+            onConfigureEmbeddedTailscale = { hostname, authKey, controlUrl ->
+                app.settingsRepository.setEmbeddedTailscaleConfig(hostname, controlUrl)
+                app.sipAccountRepository.setTailscaleAuthKey(authKey)
+                app.embeddedTailscaleManager.restartIfEnabled()
+            },
+            onLogoutEmbeddedTailscale = {
+                app.settingsRepository.setEmbeddedTailscaleEnabled(false)
+                app.embeddedTailscaleManager.logout()
+            },
             settings = settings,
             isDefaultDialer = isDefaultDialer,
             onRequestDefaultDialer = requestDefaultDialer,

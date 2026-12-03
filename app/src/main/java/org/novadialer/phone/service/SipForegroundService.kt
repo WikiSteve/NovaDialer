@@ -51,10 +51,12 @@ class SipForegroundService : Service() {
         acquireWifiLock()
 
         val app = NovaDialerApp.instance
+        app.embeddedTailscaleManager.startIfEnabled()
         scope.launch {
             app.sipAccountRepository.accounts.collectLatest { accounts ->
                 app.callCoordinator.syncSipAccounts(accounts)
-                if (accounts.none { it.enabled } && app.callCoordinator.callState.value.primaryCall?.transportType != CallTransportType.SIP) {
+                val tsEnabled = app.settingsRepository.current.embeddedTailscaleEnabled
+                if (!tsEnabled && accounts.none { it.enabled } && app.callCoordinator.callState.value.primaryCall?.transportType != CallTransportType.SIP) {
                     stopSelf()
                 }
             }
@@ -68,6 +70,7 @@ class SipForegroundService : Service() {
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         releaseWifiLock()
+        NovaDialerApp.instance.embeddedTailscaleManager.stop()
         NovaDialerApp.instance.callCoordinator.stopAllSip()
         scope.cancel()
         super.onDestroy()
