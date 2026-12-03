@@ -38,16 +38,19 @@ import androidx.compose.ui.unit.dp
 import org.novadialer.phone.R
 import org.novadialer.phone.model.AvailableLinesSnapshot
 import org.novadialer.phone.model.CallLineId
+import org.novadialer.phone.model.LineTransportKind
 import org.novadialer.phone.model.RegistrationState
 
 @Composable
 fun LinePickerDialog(
     targetDisplay: String,
     lines: AvailableLinesSnapshot,
+    filterKind: LineTransportKind? = null,
     onSelectLine: (CallLineId) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val enabledSips = lines.enabledSips
+    val visibleSims = if (filterKind == LineTransportKind.SIP) emptyList() else lines.sims
+    val enabledSips = if (filterKind == LineTransportKind.SIM) emptyList() else lines.enabledSips
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.choose_line_title)) },
@@ -62,7 +65,7 @@ fun LinePickerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                if (lines.sims.isEmpty() && enabledSips.isEmpty()) {
+                if (visibleSims.isEmpty() && enabledSips.isEmpty()) {
                     Text(
                         text = stringResource(R.string.no_lines_available),
                         style = MaterialTheme.typography.bodyMedium,
@@ -71,14 +74,14 @@ fun LinePickerDialog(
                     )
                 }
 
-                if (lines.sims.isNotEmpty()) {
+                if (visibleSims.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.section_sim_cards),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 6.dp)
                     )
-                    lines.sims.forEach { sim ->
+                    visibleSims.forEach { sim ->
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,

@@ -7,6 +7,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"time"
 
 	"tailscale.com/ipn"
 	"tailscale.com/net/netmon"
@@ -46,12 +47,35 @@ var (
 	relays      = make(map[string]*sipRelayInstance)
 )
 
-// UpdateInterfaces caches the current Android network interfaces JSON pushed from ConnectivityManager.
+// UpdateInterfaces caches the current Android network interfaces JSON pushed from ConnectivityManager
+// and injects a netmon link-change event when interfaces change so MagicSock/DERP rebind cleanly.
 // Keeping this pushed from Android avoids any Go->Java JNI re-entry from background netmon goroutines.
 func UpdateInterfaces(jsonStr string) {
+	trimmed := strings.TrimSpace(jsonStr)
 	ifaceMu.Lock()
-	cachedIfacesJSON = strings.TrimSpace(jsonStr)
+	changed := trimmed != cachedIfacesJSON
+	cachedIfacesJSON = trimmed
 	ifaceMu.Unlock()
+
+	if changed {
+		NotifyNetworkChanged()
+	}
+}
+
+// NotifyNetworkChanged tells tsnet's internal netmon.Monitor to re-poll interfaces and rebind
+// WireGuard/DERP sockets (critical on Android where SELinux blocks netlink route notifications).
+func NotifyNetworkChanged() {
+	mu.Lock()
+	srv := server
+	mu.Unlock()
+	if srv == nil {
+		return
+	}
+	if sys := srv.Sys(); sys != nil {
+		if nm, ok := sys.NetMon.GetOK(); ok && nm != nil {
+			nm.InjectEvent()
+		}
+	}
 }
 
 func registerAndroidInterfaceGetter() {
@@ -217,54 +241,101 @@ func runServerLoop(ctx context.Context, srv *tsnet.Server, myGen uint64) {
 		return
 	}
 
-	// Watch Tailscale IPN bus for interactive BrowseToURL login & Running IPv4 state
-	watcher, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
-	if err != nil {
-		failServer(srv, myGen, err.Error())
-		return
-	}
-	defer watcher.Close()
+	// Watch Tailscale IPN bus for interactive BrowseToURL login & Running IPv4 state.
+	// Retry transient WatchIPNBus disconnects (e.g. Doze suspend / local pipe hiccup) instead of
+	// tearing down the whole tsnet.Server on the first error.
+	const maxConsecutiveWatchErrors = 5
+	consecutiveErrors := 0
+	backoff := time.Second
 
 	for {
-		n, err := watcher.Next()
+		if ctx.Err() != nil || !isCurrentGen(myGen) {
+			return
+		}
+
+		watcher, err := lc.WatchIPNBus(ctx, ipn.NotifyInitialState)
 		if err != nil {
-			if ctx.Err() != nil {
+			if ctx.Err() != nil || !isCurrentGen(myGen) {
 				return
 			}
-			failServer(srv, myGen, err.Error())
-			return
+			consecutiveErrors++
+			emitLog(fmt.Sprintf("WatchIPNBus error (%d/%d): %v", consecutiveErrors, maxConsecutiveWatchErrors, err))
+			if consecutiveErrors >= maxConsecutiveWatchErrors {
+				failServer(srv, myGen, err.Error())
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(backoff):
+			}
+			if backoff < 15*time.Second {
+				backoff *= 2
+			}
+			continue
 		}
 
-		if !isCurrentGen(myGen) {
-			return
-		}
+		watchErr := func() error {
+			defer watcher.Close()
+			for {
+				n, err := watcher.Next()
+				if err != nil {
+					return err
+				}
+				if !isCurrentGen(myGen) {
+					return context.Canceled
+				}
+				consecutiveErrors = 0
+				backoff = time.Second
 
-		if n.BrowseToURL != nil && *n.BrowseToURL != "" {
-			url := *n.BrowseToURL
-			setStateIfGen(myGen, "NEEDS_LOGIN", "", url, "Sign in to Tailscale in browser")
-			emitLog("Tailscale login required")
-		}
+				if n.BrowseToURL != nil && *n.BrowseToURL != "" {
+					url := *n.BrowseToURL
+					setStateIfGen(myGen, "NEEDS_LOGIN", "", url, "Sign in to Tailscale in browser")
+					emitLog("Tailscale login required")
+				}
 
-		if n.State != nil {
-			switch *n.State {
-			case ipn.NeedsLogin:
-				mu.Lock()
-				loginURL := curLoginURL
-				mu.Unlock()
-				if loginURL == "" {
-					if st, err := lc.Status(ctx); err == nil && st != nil && st.AuthURL != "" {
-						loginURL = st.AuthURL
+				if n.State != nil {
+					switch *n.State {
+					case ipn.NeedsLogin:
+						mu.Lock()
+						loginURL := curLoginURL
+						mu.Unlock()
+						if loginURL == "" {
+							if st, err := lc.Status(ctx); err == nil && st != nil && st.AuthURL != "" {
+								loginURL = st.AuthURL
+							}
+						}
+						setStateIfGen(myGen, "NEEDS_LOGIN", "", loginURL, "Sign in required")
+					case ipn.Starting:
+						setStateIfGen(myGen, "STARTING", "", "", "Connecting to Tailnet...")
+					case ipn.Running:
+						ip := fetchTailscaleIPv4(ctx, srv)
+						setStateIfGen(myGen, "RUNNING", ip, "", "Connected (userspace, no VPN slot)")
+						emitLog("Tailscale userspace connected: " + ip)
+					case ipn.Stopped:
+						setStateIfGen(myGen, "STOPPED", "", "", "")
 					}
 				}
-				setStateIfGen(myGen, "NEEDS_LOGIN", "", loginURL, "Sign in required")
-			case ipn.Starting:
-				setStateIfGen(myGen, "STARTING", "", "", "Connecting to Tailnet...")
-			case ipn.Running:
-				ip := fetchTailscaleIPv4(ctx, srv)
-				setStateIfGen(myGen, "RUNNING", ip, "", "Connected (userspace, no VPN slot)")
-				emitLog("Tailscale userspace connected: " + ip)
-			case ipn.Stopped:
-				setStateIfGen(myGen, "STOPPED", "", "", "")
+			}
+		}()
+
+		if watchErr != nil {
+			if ctx.Err() != nil || !isCurrentGen(myGen) {
+				return
+			}
+			consecutiveErrors++
+			emitLog(fmt.Sprintf("IPN bus stream interrupted (%d/%d): %v", consecutiveErrors, maxConsecutiveWatchErrors, watchErr))
+			if consecutiveErrors >= maxConsecutiveWatchErrors {
+				failServer(srv, myGen, watchErr.Error())
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(backoff):
+			}
+			if backoff < 15*time.Second {
+				backoff *= 2
 			}
 		}
 	}
@@ -375,7 +446,7 @@ func EnsureSipRelay(remoteHost string, remotePort int, transport string) int {
 	state := curState
 	mu.Unlock()
 
-	if srv == nil || state != "RUNNING" {
+	if srv == nil || (state != "RUNNING" && state != "STARTING") {
 		return -1
 	}
 
@@ -392,6 +463,10 @@ func EnsureSipRelay(remoteHost string, remotePort int, transport string) int {
 		return port
 	}
 	mu.Unlock()
+
+	if state != "RUNNING" {
+		return -1
+	}
 
 	inst, err := startSipRelay(context.Background(), srv, GetTailscaleIP, strings.TrimSpace(remoteHost), remotePort, t)
 	if err != nil {
@@ -421,6 +496,23 @@ func StopAllRelays() {
 		delete(relays, k)
 	}
 	mu.Unlock()
+}
+
+// RebindRelays forces a netmon link refresh and rebinds tailnet UDP sockets on all active relays
+// without changing the local loopback ports used by liblinphone.
+func RebindRelays() {
+	NotifyNetworkChanged()
+	mu.Lock()
+	list := make([]*sipRelayInstance, 0, len(relays))
+	for _, r := range relays {
+		list = append(list, r)
+	}
+	mu.Unlock()
+	for _, r := range list {
+		if r.transport == "UDP" {
+			r.rebindTailUdp()
+		}
+	}
 }
 
 func GetState() string {

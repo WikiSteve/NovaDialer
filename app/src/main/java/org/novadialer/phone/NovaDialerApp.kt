@@ -7,6 +7,7 @@ import org.novadialer.phone.data.SettingsRepository
 import org.novadialer.phone.data.SimRepository
 import org.novadialer.phone.data.SipAccountRepository
 import org.novadialer.phone.data.UnifiedCallLogRepository
+import org.novadialer.phone.messaging.VoipMessageRepository
 import org.novadialer.phone.network.EmbeddedTailscaleManager
 import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.service.NothingGlyphManager
@@ -22,6 +23,8 @@ class NovaDialerApp : Application() {
     lateinit var sipAccountRepository: SipAccountRepository
         private set
     lateinit var callLogRepository: UnifiedCallLogRepository
+        private set
+    lateinit var voipMessageRepository: VoipMessageRepository
         private set
     lateinit var glyphManager: NothingGlyphManager
         private set
@@ -42,6 +45,7 @@ class NovaDialerApp : Application() {
         simRepository = SimRepository(this)
         sipAccountRepository = SipAccountRepository(this)
         callLogRepository = UnifiedCallLogRepository(this, simRepository, sipAccountRepository)
+        voipMessageRepository = VoipMessageRepository(this)
         glyphManager = NothingGlyphManager(this)
         embeddedTailscaleManager = EmbeddedTailscaleManager(
             context = this,
@@ -58,6 +62,12 @@ class NovaDialerApp : Application() {
                     )
                     callCoordinator.syncSipAccounts(sipAccountRepository.getAccounts())
                 }
+            },
+            onNetworkRecovered = {
+                if (::callCoordinator.isInitialized && sipAccountRepository.getAccounts().any { it.enabled && it.useEmbeddedTailscale }) {
+                    callCoordinator.onSipLog("Network switched while Tailscale active — refreshing SIP registrations")
+                    callCoordinator.refreshSipRegistrations()
+                }
             }
         )
         callCoordinator = UnifiedCallCoordinator(
@@ -67,8 +77,12 @@ class NovaDialerApp : Application() {
             settingsRepository = settingsRepository,
             callLogRepository = callLogRepository,
             glyphManager = glyphManager,
+            voipMessageRepository = voipMessageRepository,
             embeddedTailscaleRelayProvider = { host, port, transport ->
                 embeddedTailscaleManager.ensureSipRelay(host, port, transport)
+            },
+            onEmbeddedTailscaleRebind = {
+                embeddedTailscaleManager.rebindRelays()
             }
         )
         val mainHandler = Handler(Looper.getMainLooper())

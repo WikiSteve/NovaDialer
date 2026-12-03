@@ -224,4 +224,31 @@
     <string name="ts_embedded_logout">Sign out</string>
     <string name="sip_use_embedded_ts_title">Route via built-in Tailscale</string>
     <string name="sip_use_embedded_ts_subtitle">Connect to Tailnet PBX without using Android VPN slot</string>
+    <string name="call_via_sim">Call via SIM</string>
+    <string name="call_via_sip">Call via SIP</string>
+    <string name="dialpad_button_mode_title">Dialpad call buttons</string>
+    <string name="dialpad_mode_single">Single button (selected line or ask)</string>
+    <string name="dialpad_mode_dual">Two buttons: Call via SIM &amp; Call via SIP</string>
+    <string name="open_dialpad_on_start_title">Open dialpad on startup</string>
+    <string name="open_dialpad_on_start_subtitle">Show the dialpad immediately when opening NovaDialer</string>
+    <string name="audio_codecs_title">SIP Audio Codecs</string>
+    <string name="audio_codecs_subtitle">Enable, disable, or reorder SIP audio codecs (top = highest priority)</string>
+    <string name="audio_codecs_empty">No SIP audio codecs available</string>
+    <string name="dialpad_skin_title">Dialpad skin</string>
+    <string name="dialpad_skin_pills">Material Pills</string>
+    <string name="dialpad_skin_flat">Minimal Flat</string>
+    <string name="dialpad_skin_circles">Classic Circles</string>
+    <string name="dialpad_skin_outline">OLED Outline</string>
+    <string name="tab_messages">Messages</string>
+    <string name="channel_sip_messages">SIP Messages</string>
+    <string name="messages_empty_title">No SIP messages yet</string>
+    <string name="messages_empty_subtitle">Send a SIP MESSAGE to any SIP URI or extension on your PBX</string>
+    <string name="messages_no_sip_hint">Enable and register a SIP account in Settings to send or receive SIP messages</string>
+    <string name="messages_new">New SIP Message</string>
+    <string name="messages_from_account">Send via SIP account</string>
+    <string name="messages_to_hint">SIP URI or number (e.g. sip:100@pbx.local)</string>
+    <string name="messages_input_hint">Message</string>
+    <string name="messages_send">Send</string>
+    <string name="msg_err_invalid_target">Enter a valid SIP URI or number</string>
+    <string name="msg_err_empty_body">Message cannot be empty</string>
 </resources>

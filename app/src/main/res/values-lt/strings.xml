@@ -211,4 +211,31 @@
     <string name="ts_embedded_logout">Atsijungti</string>
     <string name="sip_use_embedded_ts_title">Nukreipti per integruotą Tailscale</string>
     <string name="sip_use_embedded_ts_subtitle">Jungtis prie Tailnet PBX neužimant Android VPN lizdo</string>
+    <string name="call_via_sim">Skambinti per SIM</string>
+    <string name="call_via_sip">Skambinti per SIP</string>
+    <string name="dialpad_button_mode_title">Skambinimo mygtukai klaviatūroje</string>
+    <string name="dialpad_mode_single">Vienas mygtukas (pasirinkta linija arba klausti)</string>
+    <string name="dialpad_mode_dual">Du mygtukai: SIM ir SIP</string>
+    <string name="open_dialpad_on_start_title">Atidaryti klaviatūrą paleidus</string>
+    <string name="open_dialpad_on_start_subtitle">Iš karto rodyti skaičių klaviatūrą atidarius NovaDialer</string>
+    <string name="audio_codecs_title">SIP garso kodekai</string>
+    <string name="audio_codecs_subtitle">Įjunkite, išjunkite arba keiskite SIP garso kodekų prioritetą (viršuje = aukščiausias)</string>
+    <string name="audio_codecs_empty">SIP garso kodekų nėra</string>
+    <string name="dialpad_skin_title">Klaviatūros stilius</string>
+    <string name="dialpad_skin_pills">Material Kapsulės</string>
+    <string name="dialpad_skin_flat">Minimalus Plokščias</string>
+    <string name="dialpad_skin_circles">Klasikiniai Apskritimai</string>
+    <string name="dialpad_skin_outline">OLED Kontūras</string>
+    <string name="tab_messages">Žinutės</string>
+    <string name="channel_sip_messages">SIP žinutės</string>
+    <string name="messages_empty_title">SIP žinučių dar nėra</string>
+    <string name="messages_empty_subtitle">Siųskite SIP MESSAGE bet kuriam SIP URI ar PBX numeriui</string>
+    <string name="messages_no_sip_hint">Įjunkite ir užregistruokite SIP paskyrą Nustatymuose</string>
+    <string name="messages_new">Nauja SIP žinutė</string>
+    <string name="messages_from_account">Siųsti per SIP paskyrą</string>
+    <string name="messages_to_hint">SIP URI arba numeris (pvz. sip:100@pbx.local)</string>
+    <string name="messages_input_hint">Žinutė</string>
+    <string name="messages_send">Siųsti</string>
+    <string name="msg_err_invalid_target">Įveskite tinkamą SIP URI arba numerį</string>
+    <string name="msg_err_empty_body">Žinutė negali būti tuščia</string>
 </resources>

@@ -57,6 +57,32 @@ enum class ListTapBehavior {
     ALWAYS_ASK
 }
 
+/**
+ * How the dialpad presents its call action.
+ * - [SELECTED_LINE]: one Call button bound to the line chosen in the top pill (or a picker when
+ *   [ListTapBehavior.ALWAYS_ASK] is active).
+ * - [SIM_AND_SIP]: two explicit buttons, "Call via SIM" and "Call via SIP". Each button only ever
+ *   targets lines of its own transport — never a silent cross-transport fallback.
+ */
+enum class DialpadCallButtonMode {
+    SELECTED_LINE,
+    SIM_AND_SIP
+}
+
+/** Visual skin for the numeric dialpad. */
+enum class DialpadSkin {
+    MATERIAL_PILLS,
+    MINIMAL_FLAT,
+    CLASSIC_CIRCLES,
+    OUTLINE_OLED
+}
+
+/** Transport family of a line; used by the dual SIM/SIP dialpad buttons. */
+enum class LineTransportKind {
+    SIM,
+    SIP
+}
+
 enum class ThemeMode {
     SYSTEM,
     LIGHT,

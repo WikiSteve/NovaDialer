@@ -11,8 +11,10 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,7 +57,8 @@ class EmbeddedTailscaleManager(
     private val settingsRepository: SettingsRepository,
     private val sipAccountRepository: SipAccountRepository,
     private val logSink: (String) -> Unit,
-    private val onRunningChanged: (Boolean) -> Unit
+    private val onRunningChanged: (Boolean) -> Unit,
+    private val onNetworkRecovered: () -> Unit = {}
 ) {
     private val appContext = context.applicationContext
     // Single-threaded dispatcher serializes start/stop/logout/restart calls cleanly with zero races
@@ -76,9 +79,36 @@ class EmbeddedTailscaleManager(
     @Volatile
     private var netCallbackRegistered = false
 
+    @Volatile
+    private var reconnectAttempt = 0
+
+    private var reconnectJob: Job? = null
+    private var transientDropJob: Job? = null
+    private var networkRefreshJob: Job? = null
+
     private val defaultNetworkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             pushInterfacesSnapshot()
+            scope.launch {
+                val enabled = settingsRepository.current.embeddedTailscaleEnabled
+                if (!enabled) return@launch
+                val cur = _status.value.state
+                if (cur == EmbeddedTailscaleState.ERROR || cur == EmbeddedTailscaleState.STOPPED) {
+                    reconnectAttempt = 0
+                    reconnectJob?.cancel()
+                    mainHandler.post { logSink("[tsnet] network available — triggering reconnect") }
+                    startInternal()
+                } else if (cur == EmbeddedTailscaleState.RUNNING) {
+                    // Let tsnet rebind DERP/WireGuard after NetMon.InjectEvent(), then refresh SIP REGISTER
+                    networkRefreshJob?.cancel()
+                    networkRefreshJob = scope.launch {
+                        delay(1500L)
+                        if (_status.value.state == EmbeddedTailscaleState.RUNNING) {
+                            mainHandler.post { onNetworkRecovered() }
+                        }
+                    }
+                }
+            }
         }
 
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
@@ -107,13 +137,52 @@ class EmbeddedTailscaleManager(
             )
             _status.value = next
 
-            val isNowRunning = mapped == EmbeddedTailscaleState.RUNNING
-            if (!isNowRunning) {
-                relayPorts.clear()
-            }
-            if (isNowRunning != lastRunning) {
-                lastRunning = isNowRunning
-                mainHandler.post { onRunningChanged(isNowRunning) }
+            when (mapped) {
+                EmbeddedTailscaleState.RUNNING -> {
+                    reconnectAttempt = 0
+                    reconnectJob?.cancel()
+                    transientDropJob?.cancel()
+                    if (!lastRunning) {
+                        lastRunning = true
+                        mainHandler.post { onRunningChanged(true) }
+                    }
+                }
+
+                EmbeddedTailscaleState.STARTING -> {
+                    // Debounce brief RUNNING -> STARTING re-handshakes (e.g. Wi-Fi/LTE roam or Doze wake)
+                    // so we don't tear down SIP accounts and flap during transient reconnects.
+                    if (lastRunning) {
+                        transientDropJob?.cancel()
+                        transientDropJob = scope.launch {
+                            delay(TRANSIENT_GRACE_MS)
+                            if (_status.value.state != EmbeddedTailscaleState.RUNNING && lastRunning) {
+                                relayPorts.clear()
+                                lastRunning = false
+                                mainHandler.post { onRunningChanged(false) }
+                            }
+                        }
+                    }
+                }
+
+                EmbeddedTailscaleState.ERROR -> {
+                    transientDropJob?.cancel()
+                    relayPorts.clear()
+                    if (lastRunning) {
+                        lastRunning = false
+                        mainHandler.post { onRunningChanged(false) }
+                    }
+                    scheduleReconnectIfEnabled()
+                }
+
+                EmbeddedTailscaleState.STOPPED,
+                EmbeddedTailscaleState.NEEDS_LOGIN -> {
+                    transientDropJob?.cancel()
+                    relayPorts.clear()
+                    if (lastRunning) {
+                        lastRunning = false
+                        mainHandler.post { onRunningChanged(false) }
+                    }
+                }
             }
         }
 
@@ -122,6 +191,34 @@ class EmbeddedTailscaleManager(
                 mainHandler.post { logSink("[tsnet] $line") }
             }
         }
+    }
+
+    private fun scheduleReconnectIfEnabled() {
+        if (!settingsRepository.current.embeddedTailscaleEnabled) return
+        reconnectJob?.cancel()
+        val attempt = reconnectAttempt++
+        val delayMs = RECONNECT_BACKOFF_MS[attempt.coerceAtMost(RECONNECT_BACKOFF_MS.lastIndex)]
+        mainHandler.post {
+            logSink("[tsnet] scheduling auto-reconnect in ${delayMs / 1000}s (attempt ${attempt + 1})")
+        }
+        reconnectJob = scope.launch {
+            delay(delayMs)
+            if (settingsRepository.current.embeddedTailscaleEnabled &&
+                _status.value.state != EmbeddedTailscaleState.RUNNING &&
+                _status.value.state != EmbeddedTailscaleState.NEEDS_LOGIN
+            ) {
+                startInternal()
+            }
+        }
+    }
+
+    private fun startInternal() {
+        val cfg = settingsRepository.current
+        if (!cfg.embeddedTailscaleEnabled) return
+        val authKey = sipAccountRepository.getTailscaleAuthKey()
+        val hostname = cfg.embeddedTailscaleHostname.trim().ifBlank { "novadialer" }
+        val controlUrl = cfg.embeddedTailscaleControlUrl.trim()
+        startBlocking(hostname, authKey, controlUrl)
     }
 
     private fun ensureNetworkMonitor() {
@@ -218,6 +315,10 @@ class EmbeddedTailscaleManager(
     }
 
     fun stop() {
+        reconnectJob?.cancel()
+        transientDropJob?.cancel()
+        networkRefreshJob?.cancel()
+        reconnectAttempt = 0
         relayPorts.clear()
         scope.launch {
             runCatching { Tsbridge.stop() }
@@ -225,6 +326,10 @@ class EmbeddedTailscaleManager(
     }
 
     fun logout() {
+        reconnectJob?.cancel()
+        transientDropJob?.cancel()
+        networkRefreshJob?.cancel()
+        reconnectAttempt = 0
         relayPorts.clear()
         scope.launch {
             runCatching { Tsbridge.logout() }
@@ -239,6 +344,10 @@ class EmbeddedTailscaleManager(
         val hostname = cfg.embeddedTailscaleHostname.trim().ifBlank { "novadialer" }
         val controlUrl = cfg.embeddedTailscaleControlUrl.trim()
 
+        reconnectJob?.cancel()
+        transientDropJob?.cancel()
+        networkRefreshJob?.cancel()
+        reconnectAttempt = 0
         relayPorts.clear()
         scope.launch {
             runCatching { Tsbridge.stop() }
@@ -253,12 +362,14 @@ class EmbeddedTailscaleManager(
      * over the embedded Tailnet. Returns null if tsnet is not currently RUNNING.
      */
     fun ensureSipRelay(remoteHost: String, remotePort: Int, transport: String): Int? {
-        if (_status.value.state != EmbeddedTailscaleState.RUNNING) return null
+        val st = _status.value.state
+        if (st != EmbeddedTailscaleState.RUNNING && st != EmbeddedTailscaleState.STARTING) return null
         val host = remoteHost.trim()
         if (host.isEmpty()) return null
         val normalizedTransport = if (transport.equals("TCP", ignoreCase = true)) "TCP" else "UDP"
         val key = "${host.lowercase()}:$remotePort:$normalizedTransport"
         relayPorts[key]?.let { if (it > 0) return it }
+        if (st != EmbeddedTailscaleState.RUNNING) return null
 
         val port = runCatching {
             Tsbridge.ensureSipRelay(host, remotePort.toLong(), normalizedTransport).toInt()
@@ -271,6 +382,13 @@ class EmbeddedTailscaleManager(
         return null
     }
 
+    fun rebindRelays() {
+        scope.launch {
+            pushInterfacesSnapshot()
+            runCatching { Tsbridge.rebindRelays() }
+        }
+    }
+
     fun openLoginUrl(context: Context): Boolean {
         val url = _status.value.loginUrl.trim()
         if (url.isEmpty()) return false
@@ -281,5 +399,10 @@ class EmbeddedTailscaleManager(
             context.startActivity(intent)
             true
         }.getOrDefault(false)
+    }
+
+    companion object {
+        private const val TRANSIENT_GRACE_MS = 8_000L
+        private val RECONNECT_BACKOFF_MS = longArrayOf(3_000L, 6_000L, 12_000L, 24_000L, 45_000L, 60_000L)
     }
 }

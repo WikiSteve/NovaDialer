@@ -25,8 +25,14 @@ import org.novadialer.phone.data.SettingsRepository
 import org.novadialer.phone.data.SimRepository
 import org.novadialer.phone.data.SipAccountRepository
 import org.novadialer.phone.data.UnifiedCallLogRepository
+import org.novadialer.phone.messaging.VoipMessageRepository
+import org.novadialer.phone.messaging.VoipMessageSendResult
 import org.novadialer.phone.model.AccountStatus
+import org.novadialer.phone.model.AudioCodecInfo
+import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.AudioRoute
+import org.novadialer.phone.model.VoipMessageStatus
+import org.novadialer.phone.model.VoipMessageTransport
 import org.novadialer.phone.model.AvailableLinesSnapshot
 import org.novadialer.phone.model.CallDirection
 import org.novadialer.phone.model.CallLineId
@@ -72,7 +78,9 @@ class UnifiedCallCoordinator(
     private val settingsRepository: SettingsRepository,
     private val callLogRepository: UnifiedCallLogRepository,
     val glyphManager: NothingGlyphManager,
-    private val embeddedTailscaleRelayProvider: (host: String, port: Int, transport: String) -> Int? = { _, _, _ -> null }
+    private val voipMessageRepository: VoipMessageRepository? = null,
+    private val embeddedTailscaleRelayProvider: (host: String, port: Int, transport: String) -> Int? = { _, _, _ -> null },
+    private val onEmbeddedTailscaleRebind: () -> Unit = {}
 ) : VoipEngineListener {
 
     private val appContext = context.applicationContext
@@ -92,6 +100,10 @@ class UnifiedCallCoordinator(
 
     private var engine: LinphoneEngine? = null
     private var engineInitError: String? = null
+
+    /** Thread key currently open in the foreground UI (suppresses redundant notifications for that thread). */
+    @Volatile
+    var activeMessageThreadKey: String? = null
 
     private val sipConnections = HashMap<String, VoipConnection>()
     private var incomingSipUiShownForCallId: String? = null
@@ -546,21 +558,107 @@ class UnifiedCallCoordinator(
     private fun ensureEngine(): LinphoneEngine? {
         engine?.let { return it }
         return try {
-            LinphoneEngine(appContext, this) { acc ->
-                val host = acc.outboundProxy.trim().ifBlank { acc.domain.trim() }
-                    .removePrefix("sip:")
-                    .removePrefix("sips:")
-                    .substringBefore(':')
-                embeddedTailscaleRelayProvider(host, acc.port, acc.transport.name)
-            }.also {
+            LinphoneEngine(
+                context = appContext,
+                listener = this,
+                embeddedTailscaleRelayProvider = { acc ->
+                    val host = acc.outboundProxy.trim().ifBlank { acc.domain.trim() }
+                        .removePrefix("sip:")
+                        .removePrefix("sips:")
+                        .substringBefore(':')
+                    embeddedTailscaleRelayProvider(host, acc.port, acc.transport.name)
+                },
+                onTransportRecovery = { acc ->
+                    if (acc.useEmbeddedTailscale) {
+                        onEmbeddedTailscaleRebind()
+                    }
+                }
+            ).also {
                 engine = it
                 engineInitError = null
+                val savedCodecs = settingsRepository.current.audioCodecPreferences
+                if (savedCodecs.isNotEmpty()) {
+                    it.applyAudioCodecPreferences(savedCodecs)
+                }
             }
         } catch (t: Throwable) {
             val err = "${t.javaClass.simpleName}: ${t.message}"
             engineInitError = err
             onSipLog("Engine init error: $err")
             null
+        }
+    }
+
+    fun getSipAudioCodecs(): List<AudioCodecInfo> {
+        val eng = ensureEngine() ?: return emptyList()
+        return eng.getAudioCodecs()
+    }
+
+    fun updateAudioCodecPreferences(preferences: List<AudioCodecPreference>) {
+        settingsRepository.setAudioCodecPreferences(preferences)
+        engine?.applyAudioCodecPreferences(preferences)
+    }
+
+    fun sendSipMessage(
+        accountId: String,
+        target: String,
+        body: String,
+        displayName: String = ""
+    ): VoipMessageSendResult {
+        val cleanTarget = target.trim()
+        val cleanBody = body.trim()
+        if (!VoipMessageRepository.isValidSipMessageTarget(cleanTarget)) {
+            return VoipMessageSendResult.Failed(appContext.getString(R.string.msg_err_invalid_target))
+        }
+        if (cleanBody.isEmpty()) {
+            return VoipMessageSendResult.Failed(appContext.getString(R.string.msg_err_empty_body))
+        }
+
+        // Fail-closed: strictly validate the exact requested SIP account is enabled & REGISTERED.
+        val account = sipAccountRepository.getAccounts().firstOrNull { it.id == accountId }
+            ?: return VoipMessageSendResult.Failed(appContext.getString(R.string.route_err_sip_missing))
+        if (!account.enabled) {
+            return VoipMessageSendResult.Failed(
+                appContext.getString(R.string.route_err_sip_disabled, account.effectiveLabel)
+            )
+        }
+        val status = _accountStatuses.value[accountId]
+        if (status?.state != RegistrationState.REGISTERED) {
+            val stateLabel = appContext.getString((status?.state ?: RegistrationState.UNREGISTERED).labelRes)
+            val detailSuffix = if (!status?.detail.isNullOrBlank()) " — ${status!!.detail}" else ""
+            return VoipMessageSendResult.Failed(
+                appContext.getString(R.string.route_err_sip_offline, account.effectiveLabel, "$stateLabel$detailSuffix")
+            )
+        }
+
+        val eng = ensureEngine()
+            ?: return VoipMessageSendResult.Failed(engineInitError ?: appContext.getString(R.string.route_err_sip_engine))
+        val msgId = eng.sendSipMessage(accountId, cleanTarget, cleanBody)
+        val label = displayName.trim().ifBlank { VoipMessageRepository.normalizeRemoteAddress(cleanTarget) }
+        return if (msgId != null) {
+            voipMessageRepository?.recordOutgoing(
+                accountId = accountId,
+                remoteAddress = cleanTarget,
+                remoteDisplayName = label,
+                body = cleanBody,
+                status = VoipMessageStatus.SENDING,
+                transport = VoipMessageTransport.SIP_SIMPLE,
+                externalId = msgId
+            )
+            VoipMessageSendResult.Dispatched(msgId)
+        } else {
+            val stateLabel = appContext.getString((status.state).labelRes)
+            val err = appContext.getString(R.string.route_err_sip_offline, account.effectiveLabel, stateLabel)
+            voipMessageRepository?.recordOutgoing(
+                accountId = accountId,
+                remoteAddress = cleanTarget,
+                remoteDisplayName = label,
+                body = cleanBody,
+                status = VoipMessageStatus.FAILED,
+                transport = VoipMessageTransport.SIP_SIMPLE,
+                errorDetail = err
+            )
+            VoipMessageSendResult.Failed(err)
         }
     }
 
@@ -588,6 +686,10 @@ class UnifiedCallCoordinator(
         val eng = ensureEngine() ?: return
         eng.syncAccounts(sipAccountRepository.getAccounts())
         eng.refreshRegistrations()
+    }
+
+    fun onAppForeground() {
+        engine?.onAppForeground()
     }
 
     fun reconnectAllSip() {
@@ -894,6 +996,45 @@ class UnifiedCallCoordinator(
     override fun onSipLog(line: String) {
         val stamped = "${LocalTime.now().format(timeFormatter)}  $line"
         _sipLogs.value = (_sipLogs.value + stamped).takeLast(60)
+    }
+
+    override fun onSipMessageReceived(
+        accountId: String,
+        fromAddress: String,
+        fromName: String,
+        body: String,
+        messageId: String
+    ) {
+        val saved = voipMessageRepository?.recordIncoming(
+            accountId = accountId,
+            remoteAddress = fromAddress,
+            remoteDisplayName = fromName,
+            body = body,
+            transport = VoipMessageTransport.SIP_SIMPLE,
+            externalId = messageId
+        ) ?: return
+
+        if (activeMessageThreadKey == saved.threadKey) {
+            voipMessageRepository.markThreadRead(saved.threadKey)
+        } else {
+            val lineLabel = sipAccountRepository.getAccounts()
+                .firstOrNull { it.id == accountId }?.effectiveLabel ?: "SIP"
+            SipForegroundService.showIncomingMessageNotification(
+                context = appContext,
+                lineLabel = lineLabel,
+                senderName = saved.remoteDisplayName,
+                body = saved.body,
+                threadKey = saved.threadKey
+            )
+        }
+    }
+
+    override fun onSipMessageStateChanged(
+        messageId: String,
+        status: VoipMessageStatus,
+        errorDetail: String
+    ) {
+        voipMessageRepository?.updateStatus(messageId, status, errorDetail)
     }
 
     private fun clearSipActiveCall(callKey: String) {

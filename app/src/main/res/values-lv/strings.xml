@@ -211,4 +211,31 @@
     <string name="ts_embedded_logout">Izrakstīties</string>
     <string name="sip_use_embedded_ts_title">Maršrutēt caur iebūvēto Tailscale</string>
     <string name="sip_use_embedded_ts_subtitle">Savienoties ar Tailnet PBX bez Android VPN slota</string>
+    <string name="call_via_sim">Zvanīt ar SIM</string>
+    <string name="call_via_sip">Zvanīt ar SIP</string>
+    <string name="dialpad_button_mode_title">Zvanīšanas pogas tastatūrā</string>
+    <string name="dialpad_mode_single">Viena poga (izvēlētā līnija vai jautāt)</string>
+    <string name="dialpad_mode_dual">Divas pogas: SIM un SIP</string>
+    <string name="open_dialpad_on_start_title">Atvērt tastatūru startējot</string>
+    <string name="open_dialpad_on_start_subtitle">Uzreiz rādīt ciparu tastatūru, atverot NovaDialer</string>
+    <string name="audio_codecs_title">SIP audio kodeki</string>
+    <string name="audio_codecs_subtitle">Iespējojiet, atspējojiet vai sakārtojiet SIP audio kodekus (augšā = augstākā prioritāte)</string>
+    <string name="audio_codecs_empty">Nav pieejamu SIP audio kodeku</string>
+    <string name="dialpad_skin_title">Tastatūras stils</string>
+    <string name="dialpad_skin_pills">Material Kapsulas</string>
+    <string name="dialpad_skin_flat">Minimāls Plakans</string>
+    <string name="dialpad_skin_circles">Klasiskie Apļi</string>
+    <string name="dialpad_skin_outline">OLED Kontūra</string>
+    <string name="tab_messages">Ziņas</string>
+    <string name="channel_sip_messages">SIP ziņas</string>
+    <string name="messages_empty_title">Vēl nav SIP ziņu</string>
+    <string name="messages_empty_subtitle">Nosūtiet SIP MESSAGE uz jebkuru SIP URI vai PBX numuru</string>
+    <string name="messages_no_sip_hint">Iespējojiet un reģistrējiet SIP kontu Iestatījumos</string>
+    <string name="messages_new">Jauna SIP ziņa</string>
+    <string name="messages_from_account">Sūtīt no SIP konta</string>
+    <string name="messages_to_hint">SIP URI vai numurs (piem. sip:100@pbx.local)</string>
+    <string name="messages_input_hint">Ziņa</string>
+    <string name="messages_send">Sūtīt</string>
+    <string name="msg_err_invalid_target">Ievadiet derīgu SIP URI vai numuru</string>
+    <string name="msg_err_empty_body">Ziņa nevar būt tukša</string>
 </resources>

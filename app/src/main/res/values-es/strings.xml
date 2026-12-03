@@ -211,4 +211,31 @@
     <string name="ts_embedded_logout">Cerrar sesión</string>
     <string name="sip_use_embedded_ts_title">Enrutar por Tailscale integrado</string>
     <string name="sip_use_embedded_ts_subtitle">Conectar a PBX en Tailnet sin ocupar la ranura VPN de Android</string>
+    <string name="call_via_sim">Llamar por SIM</string>
+    <string name="call_via_sip">Llamar por SIP</string>
+    <string name="dialpad_button_mode_title">Botones de llamada en el teclado</string>
+    <string name="dialpad_mode_single">Un botón (línea seleccionada o preguntar)</string>
+    <string name="dialpad_mode_dual">Dos botones: SIM y SIP</string>
+    <string name="open_dialpad_on_start_title">Abrir teclado al iniciar</string>
+    <string name="open_dialpad_on_start_subtitle">Mostrar el teclado numérico inmediatamente al abrir NovaDialer</string>
+    <string name="audio_codecs_title">Códecs de audio SIP</string>
+    <string name="audio_codecs_subtitle">Activa, desactiva o reordena los códecs SIP (arriba = mayor prioridad)</string>
+    <string name="audio_codecs_empty">No hay códecs de audio SIP disponibles</string>
+    <string name="dialpad_skin_title">Estilo del teclado</string>
+    <string name="dialpad_skin_pills">Material Cápsulas</string>
+    <string name="dialpad_skin_flat">Minimalista Plano</string>
+    <string name="dialpad_skin_circles">Círculos Clásicos</string>
+    <string name="dialpad_skin_outline">Contorno OLED</string>
+    <string name="tab_messages">Mensajes</string>
+    <string name="channel_sip_messages">Mensajes SIP</string>
+    <string name="messages_empty_title">Aún no hay mensajes SIP</string>
+    <string name="messages_empty_subtitle">Envía un SIP MESSAGE a cualquier URI SIP o extensión de tu PBX</string>
+    <string name="messages_no_sip_hint">Activa y registra una cuenta SIP en Ajustes para enviar o recibir mensajes SIP</string>
+    <string name="messages_new">Nuevo mensaje SIP</string>
+    <string name="messages_from_account">Enviar desde cuenta SIP</string>
+    <string name="messages_to_hint">URI SIP o número (ej. sip:100@pbx.local)</string>
+    <string name="messages_input_hint">Mensaje</string>
+    <string name="messages_send">Enviar</string>
+    <string name="msg_err_invalid_target">Introduce una URI SIP o número válido</string>
+    <string name="msg_err_empty_body">El mensaje no puede estar vacío</string>
 </resources>

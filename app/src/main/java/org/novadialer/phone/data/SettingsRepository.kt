@@ -5,7 +5,11 @@ import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.novadialer.phone.model.AudioCodecInfo
+import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.CallLineId
+import org.novadialer.phone.model.DialpadCallButtonMode
+import org.novadialer.phone.model.DialpadSkin
 import org.novadialer.phone.model.ListTapBehavior
 import org.novadialer.phone.model.ThemeMode
 import org.novadialer.phone.routing.RoutingPolicy
@@ -16,6 +20,10 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val forceEmergencyViaSim: Boolean = true,
     val listTapBehavior: ListTapBehavior = ListTapBehavior.SMART_REMEMBER,
+    val dialpadCallButtonMode: DialpadCallButtonMode = DialpadCallButtonMode.SELECTED_LINE,
+    val dialpadSkin: DialpadSkin = DialpadSkin.MATERIAL_PILLS,
+    val openDialpadOnStart: Boolean = false,
+    val audioCodecPreferences: List<AudioCodecPreference> = emptyList(),
     val selectedLineId: CallLineId? = null,
     val hasEverSelectedLine: Boolean = false,
     val autoStartSipOnBoot: Boolean = true,
@@ -55,6 +63,20 @@ class SettingsRepository(context: Context) {
                     ?: ListTapBehavior.SMART_REMEMBER.name
             )
         }.getOrDefault(ListTapBehavior.SMART_REMEMBER),
+        dialpadCallButtonMode = runCatching {
+            DialpadCallButtonMode.valueOf(
+                prefs.getString(KEY_DIALPAD_BUTTON_MODE, DialpadCallButtonMode.SELECTED_LINE.name)
+                    ?: DialpadCallButtonMode.SELECTED_LINE.name
+            )
+        }.getOrDefault(DialpadCallButtonMode.SELECTED_LINE),
+        dialpadSkin = runCatching {
+            DialpadSkin.valueOf(
+                prefs.getString(KEY_DIALPAD_SKIN, DialpadSkin.MATERIAL_PILLS.name)
+                    ?: DialpadSkin.MATERIAL_PILLS.name
+            )
+        }.getOrDefault(DialpadSkin.MATERIAL_PILLS),
+        openDialpadOnStart = prefs.getBoolean(KEY_OPEN_DIALPAD_ON_START, false),
+        audioCodecPreferences = AudioCodecInfo.parsePreferences(prefs.getString(KEY_AUDIO_CODECS, null)),
         selectedLineId = CallLineId.fromStorageKey(prefs.getString(KEY_SELECTED_LINE, null)),
         hasEverSelectedLine = prefs.getBoolean(KEY_HAS_EVER_SELECTED, false),
         autoStartSipOnBoot = prefs.getBoolean(KEY_AUTO_START_BOOT, true),
@@ -85,6 +107,27 @@ class SettingsRepository(context: Context) {
     fun setListTapBehavior(behavior: ListTapBehavior) {
         prefs.edit().putString(KEY_LIST_TAP_BEHAVIOR, behavior.name).apply()
         _settings.value = _settings.value.copy(listTapBehavior = behavior)
+    }
+
+    fun setDialpadCallButtonMode(mode: DialpadCallButtonMode) {
+        prefs.edit().putString(KEY_DIALPAD_BUTTON_MODE, mode.name).apply()
+        _settings.value = _settings.value.copy(dialpadCallButtonMode = mode)
+    }
+
+    fun setDialpadSkin(skin: DialpadSkin) {
+        prefs.edit().putString(KEY_DIALPAD_SKIN, skin.name).apply()
+        _settings.value = _settings.value.copy(dialpadSkin = skin)
+    }
+
+    fun setOpenDialpadOnStart(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_OPEN_DIALPAD_ON_START, enabled).apply()
+        _settings.value = _settings.value.copy(openDialpadOnStart = enabled)
+    }
+
+    fun setAudioCodecPreferences(preferences: List<AudioCodecPreference>) {
+        val serialized = AudioCodecInfo.serializePreferences(preferences)
+        prefs.edit().putString(KEY_AUDIO_CODECS, serialized).apply()
+        _settings.value = _settings.value.copy(audioCodecPreferences = preferences)
     }
 
     fun setSelectedLine(lineId: CallLineId?, markAsUserChosen: Boolean = true) {
@@ -155,6 +198,10 @@ class SettingsRepository(context: Context) {
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
         private const val KEY_FORCE_EMERGENCY_SIM = "force_emergency_via_sim"
         private const val KEY_LIST_TAP_BEHAVIOR = "list_tap_behavior"
+        private const val KEY_DIALPAD_BUTTON_MODE = "dialpad_call_button_mode"
+        private const val KEY_DIALPAD_SKIN = "dialpad_skin"
+        private const val KEY_OPEN_DIALPAD_ON_START = "open_dialpad_on_start"
+        private const val KEY_AUDIO_CODECS = "sip_audio_codecs"
         private const val KEY_SELECTED_LINE = "selected_line_key"
         private const val KEY_HAS_EVER_SELECTED = "has_ever_selected_line"
         private const val KEY_AUTO_START_BOOT = "auto_start_sip_boot"

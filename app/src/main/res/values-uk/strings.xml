@@ -211,4 +211,31 @@
     <string name="ts_embedded_logout">Вийти</string>
     <string name="sip_use_embedded_ts_title">Через вбудований Tailscale</string>
     <string name="sip_use_embedded_ts_subtitle">Підключення до АТС у Tailnet без використання VPN-слота Android</string>
+    <string name="call_via_sim">Дзвінок через SIM</string>
+    <string name="call_via_sip">Дзвінок через SIP</string>
+    <string name="dialpad_button_mode_title">Кнопки виклику на діалері</string>
+    <string name="dialpad_mode_single">Одна кнопка (обрана лінія або питати)</string>
+    <string name="dialpad_mode_dual">Дві кнопки: SIM та SIP</string>
+    <string name="open_dialpad_on_start_title">Відкривати номеронабирач при запуску</string>
+    <string name="open_dialpad_on_start_subtitle">Одразу показувати номеронабирач при відкритті NovaDialer</string>
+    <string name="audio_codecs_title">Аудіокодеки SIP</string>
+    <string name="audio_codecs_subtitle">Вмикайте, вимикайте та змінюйте пріоритет кодеків SIP (вище = вищий пріоритет)</string>
+    <string name="audio_codecs_empty">Аудіокодеки SIP недоступні</string>
+    <string name="dialpad_skin_title">Скін діалера</string>
+    <string name="dialpad_skin_pills">Material Пілюлі</string>
+    <string name="dialpad_skin_flat">Мінімал (Плоский)</string>
+    <string name="dialpad_skin_circles">Класичні кола</string>
+    <string name="dialpad_skin_outline">OLED Контур</string>
+    <string name="tab_messages">Повідомлення</string>
+    <string name="channel_sip_messages">SIP-повідомлення</string>
+    <string name="messages_empty_title">Поки немає SIP-повідомлень</string>
+    <string name="messages_empty_subtitle">Надішліть SIP MESSAGE на будь-який SIP URI або номер АТС</string>
+    <string name="messages_no_sip_hint">Увімкніть та зареєструйте SIP-акаунт у Налаштуваннях для обміну повідомленнями</string>
+    <string name="messages_new">Нове SIP-повідомлення</string>
+    <string name="messages_from_account">Надіслати через SIP-акаунт</string>
+    <string name="messages_to_hint">SIP URI або номер (напр. sip:100@pbx.local)</string>
+    <string name="messages_input_hint">Повідомлення</string>
+    <string name="messages_send">Надіслати</string>
+    <string name="msg_err_invalid_target">Введіть коректний SIP URI або номер</string>
+    <string name="msg_err_empty_body">Повідомлення не може бути порожнім</string>
 </resources>

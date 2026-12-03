@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -581,7 +582,8 @@ private fun PixelInCallScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             PixelControlTile(
                                 icon = Icons.Rounded.Dialpad,
@@ -708,8 +710,13 @@ private fun PixelInCallScreen(
     }
 }
 
+/**
+ * Equal-width control tile. Tiles share the row via weight(1f) instead of a fixed width, so
+ * 4 tiles never overflow on 360–393dp screens (fixed 78dp tiles needed 392dp and got pushed
+ * out of alignment). Label has a fixed single-line height so icons stay on one baseline.
+ */
 @Composable
-private fun PixelControlTile(
+private fun RowScope.PixelControlTile(
     icon: ImageVector,
     label: String,
     active: Boolean,
@@ -718,7 +725,7 @@ private fun PixelControlTile(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(78.dp)
+        modifier = Modifier.weight(1f)
     ) {
         Surface(
             shape = CircleShape,
@@ -750,6 +757,9 @@ private fun PixelControlTile(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
             color = if (enabled) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             } else {

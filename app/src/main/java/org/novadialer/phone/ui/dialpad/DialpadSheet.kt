@@ -3,13 +3,16 @@ package org.novadialer.phone.ui.dialpad
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +48,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +57,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +73,10 @@ import org.novadialer.phone.R
 import org.novadialer.phone.model.AvailableLinesSnapshot
 import org.novadialer.phone.model.CallLineId
 import org.novadialer.phone.model.DeviceContact
+import org.novadialer.phone.model.DialpadCallButtonMode
+import org.novadialer.phone.model.DialpadSkin
+import org.novadialer.phone.model.LineTransportKind
+import org.novadialer.phone.model.ListTapBehavior
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.routing.CallRouter
 import org.novadialer.phone.routing.EmergencyNumberDetector
@@ -102,16 +113,34 @@ fun DialpadSheet(
     lines: AvailableLinesSnapshot,
     selectedLineId: CallLineId?,
     forceEmergencyViaSim: Boolean,
+    listTapBehavior: ListTapBehavior = ListTapBehavior.SMART_REMEMBER,
+    callButtonMode: DialpadCallButtonMode = DialpadCallButtonMode.SELECTED_LINE,
+    skin: DialpadSkin = DialpadSkin.MATERIAL_PILLS,
     emergencyDetector: EmergencyNumberDetector,
     contacts: List<DeviceContact>,
     onSelectLine: (CallLineId) -> Unit,
     onCall: (number: String, lineId: CallLineId?, displayName: String) -> Unit,
+    onAskLine: (number: String, displayName: String, filterKind: LineTransportKind?) -> Unit = { _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var number by remember(initialNumber) { mutableStateOf(initialNumber) }
     var showLineMenu by remember { mutableStateOf(false) }
+    var sessionPickedLine by remember { mutableStateOf(false) }
     val view = LocalView.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val numberScrollState = rememberScrollState()
+
+    // Never let the Android soft keyboard steal focus from the numeric dialpad (e.g. from the top search bar)
+    LaunchedEffect(Unit) {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+
+    LaunchedEffect(number) {
+        numberScrollState.scrollTo(numberScrollState.maxValue)
+    }
 
     val toneGen = remember {
         runCatching { ToneGenerator(AudioManager.STREAM_DTMF, 65) }.getOrNull()
@@ -155,7 +184,15 @@ fun DialpadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        scrimColor = if (skin == DialpadSkin.MINIMAL_FLAT) {
+            Color.Black.copy(alpha = 0.20f)
+        } else {
+            Color.Black.copy(alpha = 0.36f)
+        },
+        containerColor = when (skin) {
+            DialpadSkin.OUTLINE_OLED -> MaterialTheme.colorScheme.background
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        }
     ) {
         Column(
             modifier = Modifier
@@ -270,6 +307,7 @@ fun DialpadSheet(
                                     }
                                 },
                                 onClick = {
+                                    sessionPickedLine = true
                                     onSelectLine(sim.id)
                                     showLineMenu = false
                                 }
@@ -315,6 +353,7 @@ fun DialpadSheet(
                                     }
                                 },
                                 onClick = {
+                                    sessionPickedLine = true
                                     onSelectLine(sip.id)
                                     showLineMenu = false
                                 }
@@ -411,23 +450,33 @@ fun DialpadSheet(
                     if (number.isNotEmpty()) {
                         Spacer(Modifier.width(48.dp))
                     }
-                    Text(
-                        text = number.ifEmpty { stringResource(R.string.enter_number) },
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontSize = if (number.length > 12) 24.sp else 32.sp,
-                            fontWeight = FontWeight.Normal,
-                            textDirection = TextDirection.Ltr
-                        ),
-                        color = if (number.isEmpty()) {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(numberScrollState),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = number.ifEmpty { stringResource(R.string.enter_number) },
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontSize = when {
+                                    number.length > 16 -> 24.sp
+                                    number.length > 12 -> 28.sp
+                                    else -> 32.sp
+                                },
+                                fontWeight = FontWeight.Normal,
+                                textDirection = TextDirection.Ltr
+                            ),
+                            color = if (number.isEmpty()) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     if (number.isNotEmpty()) {
                         Box(
                             contentAlignment = Alignment.Center,
@@ -456,58 +505,190 @@ fun DialpadSheet(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Responsive 3x4 T9 Keypad
+                // Responsive 3x4 T9 Keypad styled by active DialpadSkin
+                val rowSpacing = when (skin) {
+                    DialpadSkin.MINIMAL_FLAT -> 4.dp
+                    DialpadSkin.CLASSIC_CIRCLES -> 12.dp
+                    else -> 10.dp
+                }
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(rowSpacing),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     DIAL_ROWS.forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             row.forEach { key ->
-                                Surface(
-                                    shape = RoundedCornerShape(28.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(60.dp)
-                                        .clip(RoundedCornerShape(28.dp))
-                                        .combinedClickable(
-                                            onClick = {
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                runCatching { toneGen?.startTone(key.tone, 90) }
-                                                number += key.digit
-                                            },
-                                            onLongClick = {
-                                                if (key.digit == "0") {
-                                                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                                    number += "+"
+                                val onKeyTap = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    runCatching { toneGen?.startTone(key.tone, 90) }
+                                    number += key.digit
+                                }
+                                val onKeyLongPress = {
+                                    if (key.digit == "0") {
+                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                        number += "+"
+                                    }
+                                }
+                                when (skin) {
+                                    DialpadSkin.MINIMAL_FLAT -> {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(54.dp)
+                                                .clip(RoundedCornerShape(18.dp))
+                                                .combinedClickable(
+                                                    onClick = onKeyTap,
+                                                    onLongClick = onKeyLongPress
+                                                )
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = key.digit,
+                                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+                                                    fontWeight = FontWeight.Normal,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (key.letters.isNotEmpty()) {
+                                                    Text(
+                                                        text = key.letters,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            letterSpacing = 1.1.sp,
+                                                            fontSize = 9.sp
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
                                                 }
                                             }
-                                        )
-                                ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            text = key.digit,
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (key.letters.isNotEmpty()) {
-                                            Text(
-                                                text = key.letters,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    letterSpacing = 1.2.sp,
-                                                    fontSize = 10.sp
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                        }
+                                    }
+
+                                    DialpadSkin.CLASSIC_CIRCLES -> {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier
+                                                    .size(64.dp)
+                                                    .clip(CircleShape)
+                                                    .combinedClickable(
+                                                        onClick = onKeyTap,
+                                                        onLongClick = onKeyLongPress
+                                                    )
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.Center
+                                                ) {
+                                                    Text(
+                                                        text = key.digit,
+                                                        style = MaterialTheme.typography.headlineMedium,
+                                                        fontWeight = FontWeight.Normal,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    if (key.letters.isNotEmpty()) {
+                                                        Text(
+                                                            text = key.letters,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                letterSpacing = 1.0.sp,
+                                                                fontSize = 9.sp
+                                                            ),
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    DialpadSkin.OUTLINE_OLED -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = Color.Transparent,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(58.dp)
+                                                .clip(RoundedCornerShape(20.dp))
+                                                .combinedClickable(
+                                                    onClick = onKeyTap,
+                                                    onLongClick = onKeyLongPress
+                                                )
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = key.digit,
+                                                    style = MaterialTheme.typography.headlineMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (key.letters.isNotEmpty()) {
+                                                    Text(
+                                                        text = key.letters,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            letterSpacing = 1.2.sp,
+                                                            fontSize = 10.sp
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    DialpadSkin.MATERIAL_PILLS -> {
+                                        Surface(
+                                            shape = RoundedCornerShape(28.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(60.dp)
+                                                .clip(RoundedCornerShape(28.dp))
+                                                .combinedClickable(
+                                                    onClick = onKeyTap,
+                                                    onLongClick = onKeyLongPress
+                                                )
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = key.digit,
+                                                    style = MaterialTheme.typography.headlineMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                if (key.letters.isNotEmpty()) {
+                                                    Text(
+                                                        text = key.letters,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            letterSpacing = 1.2.sp,
+                                                            fontSize = 10.sp
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -519,64 +700,213 @@ fun DialpadSheet(
 
             Spacer(Modifier.height(18.dp))
 
-            // Explicit Call Button showing exact target line with guaranteed Material 3 contrast
-            val canPlace = number.isNotBlank() && (hasValidSelectedLine || (isEmergencyNumber && forceEmergencyViaSim))
-            val callBtnColor = when {
-                isEmergencyNumber && forceEmergencyViaSim -> Color(0xFFD93025)
-                selectedSim != null -> Color(0xFF1E8E3E)
-                selectedSip != null -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.surfaceContainerHighest
-            }
-            val callBtnTextColor = when {
-                !canPlace -> MaterialTheme.colorScheme.onSurfaceVariant
-                isEmergencyNumber && forceEmergencyViaSim -> Color.White
-                selectedSim != null -> Color.White
-                selectedSip != null -> MaterialTheme.colorScheme.onPrimary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            if (callButtonMode == DialpadCallButtonMode.SIM_AND_SIP) {
+                // Dual explicit Call via SIM & Call via SIP buttons (strict transport separation, zero fallback)
+                val canCallSim = number.isNotBlank() && (lines.sims.isNotEmpty() || (isEmergencyNumber && forceEmergencyViaSim))
+                val canCallSip = number.isNotBlank() && enabledSips.isNotEmpty()
 
-            Button(
-                onClick = {
-                    val trimmed = number.trim()
-                    if (trimmed.isEmpty()) return@Button
-                    if (!hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim)) {
-                        showLineMenu = true
-                        return@Button
+                val simBtnLabel = when {
+                    lines.sims.size == 1 -> lines.sims.first().effectiveLabel
+                    selectedSim != null && listTapBehavior != ListTapBehavior.ALWAYS_ASK -> selectedSim.effectiveLabel
+                    else -> stringResource(R.string.call_via_sim)
+                }
+                val sipBtnLabel = when {
+                    enabledSips.size == 1 -> enabledSips.first().effectiveLabel
+                    selectedSip != null && listTapBehavior != ListTapBehavior.ALWAYS_ASK -> selectedSip.effectiveLabel
+                    else -> stringResource(R.string.call_via_sip)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val trimmed = number.trim()
+                            if (trimmed.isEmpty()) return@Button
+                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                            when {
+                                isEmergencyNumber && forceEmergencyViaSim ->
+                                    onCall(trimmed, selectedSim?.id, matchedName)
+                                lines.sims.size == 1 ->
+                                    onCall(trimmed, lines.sims.first().id, matchedName)
+                                selectedSim != null && (listTapBehavior != ListTapBehavior.ALWAYS_ASK || sessionPickedLine) ->
+                                    onCall(trimmed, selectedSim.id, matchedName)
+                                lines.sims.isNotEmpty() ->
+                                    onAskLine(trimmed, matchedName, LineTransportKind.SIM)
+                            }
+                        },
+                        enabled = canCallSim,
+                        shape = RoundedCornerShape(28.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isEmergencyNumber && forceEmergencyViaSim) Color(0xFFD93025) else Color(0xFF1E8E3E),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SimCard,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isEmergencyNumber && forceEmergencyViaSim) stringResource(R.string.call) else simBtnLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
-                    onCall(trimmed, selectedLineId, matchedName)
-                },
-                enabled = number.isNotBlank(),
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = callBtnColor,
-                    contentColor = callBtnTextColor
-                ),
-                modifier = Modifier
-                    .fillMaxWidth(0.72f)
-                    .height(56.dp)
-            ) {
-                Icon(
-                    imageVector = when {
-                        selectedSim != null -> Icons.Rounded.SimCard
-                        selectedSip != null -> Icons.Rounded.AlternateEmail
-                        else -> Icons.Rounded.Call
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = when {
-                        isEmergencyNumber && forceEmergencyViaSim -> stringResource(R.string.call)
-                        hasValidSelectedLine -> stringResource(R.string.call_via_line, currentLineLabel)
-                        else -> stringResource(R.string.select_line)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+
+                    Button(
+                        onClick = {
+                            val trimmed = number.trim()
+                            if (trimmed.isEmpty()) return@Button
+                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                            when {
+                                enabledSips.size == 1 ->
+                                    onCall(trimmed, enabledSips.first().id, matchedName)
+                                selectedSip != null && (listTapBehavior != ListTapBehavior.ALWAYS_ASK || sessionPickedLine) ->
+                                    onCall(trimmed, selectedSip.id, matchedName)
+                                enabledSips.isNotEmpty() ->
+                                    onAskLine(trimmed, matchedName, LineTransportKind.SIP)
+                            }
+                        },
+                        enabled = canCallSip,
+                        shape = RoundedCornerShape(28.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AlternateEmail,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = sipBtnLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else {
+                // Single Call Button — respects "Always ask which line to use" unless user picked a line this session
+                val askOnDial = listTapBehavior == ListTapBehavior.ALWAYS_ASK &&
+                    !sessionPickedLine &&
+                    !(isEmergencyNumber && forceEmergencyViaSim)
+                val canPlace = number.isNotBlank() && (askOnDial || hasValidSelectedLine || (isEmergencyNumber && forceEmergencyViaSim))
+                val callBtnColor = when {
+                    isEmergencyNumber && forceEmergencyViaSim -> Color(0xFFD93025)
+                    askOnDial -> Color(0xFF1E8E3E)
+                    selectedSim != null -> Color(0xFF1E8E3E)
+                    selectedSip != null -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                }
+                val callBtnTextColor = when {
+                    !canPlace -> MaterialTheme.colorScheme.onSurfaceVariant
+                    isEmergencyNumber && forceEmergencyViaSim -> Color.White
+                    askOnDial -> Color.White
+                    selectedSim != null -> Color.White
+                    selectedSip != null -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+
+                if (skin == DialpadSkin.MINIMAL_FLAT || skin == DialpadSkin.CLASSIC_CIRCLES) {
+                    // Clean floating circular Call button (OxygenOS / Classic look)
+                    Button(
+                        onClick = {
+                            val trimmed = number.trim()
+                            if (trimmed.isEmpty()) return@Button
+                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                            if (askOnDial) {
+                                onAskLine(trimmed, matchedName, null)
+                                return@Button
+                            }
+                            if (!hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim)) {
+                                showLineMenu = true
+                                return@Button
+                            }
+                            onCall(trimmed, selectedLineId, matchedName)
+                        },
+                        enabled = number.isNotBlank(),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = callBtnColor,
+                            contentColor = callBtnTextColor
+                        ),
+                        modifier = Modifier.size(62.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Call,
+                            contentDescription = stringResource(R.string.call),
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            val trimmed = number.trim()
+                            if (trimmed.isEmpty()) return@Button
+                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                            if (askOnDial) {
+                                onAskLine(trimmed, matchedName, null)
+                                return@Button
+                            }
+                            if (!hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim)) {
+                                showLineMenu = true
+                                return@Button
+                            }
+                            onCall(trimmed, selectedLineId, matchedName)
+                        },
+                        enabled = number.isNotBlank(),
+                        shape = RoundedCornerShape(28.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = callBtnColor,
+                            contentColor = callBtnTextColor
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(56.dp)
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                askOnDial -> Icons.Rounded.Call
+                                selectedSim != null -> Icons.Rounded.SimCard
+                                selectedSip != null -> Icons.Rounded.AlternateEmail
+                                else -> Icons.Rounded.Call
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = when {
+                                isEmergencyNumber && forceEmergencyViaSim -> stringResource(R.string.call)
+                                askOnDial -> stringResource(R.string.call)
+                                hasValidSelectedLine -> stringResource(R.string.call_via_line, currentLineLabel)
+                                else -> stringResource(R.string.select_line)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

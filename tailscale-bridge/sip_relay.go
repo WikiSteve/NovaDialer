@@ -150,12 +150,15 @@ type sipRelayInstance struct {
 	getIP  func() string
 	cancel context.CancelFunc
 
-	mu         sync.Mutex
-	udpLocal   *net.UDPConn
-	udpTail    net.PacketConn
-	tcpListen  net.Listener
-	lastClient *net.UDPAddr
-	rtpRelays  []*rtpRelay
+	mu              sync.Mutex
+	udpLocal        *net.UDPConn
+	udpTail         net.PacketConn
+	udpTailPort     string
+	tcpListen       net.Listener
+	lastClient      *net.UDPAddr
+	rtpRelays       []*rtpRelay
+	cachedRemoteIP  net.IP
+	cachedResolveAt time.Time
 }
 
 func startSipRelay(
@@ -203,17 +206,19 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listen local sip udp: %w", err)
 	}
-	tailConn, err := s.srv.ListenPacket("udp4", ":0")
+	tailConn, tailPortStr, err := s.openTailUdp()
 	if err != nil {
 		_ = localConn.Close()
-		return fmt.Errorf("listen tailnet sip udp: %w", err)
+		return err
 	}
 
+	s.mu.Lock()
 	s.udpLocal = localConn
 	s.udpTail = tailConn
+	s.udpTailPort = tailPortStr
 	s.localPort = localConn.LocalAddr().(*net.UDPAddr).Port
+	s.mu.Unlock()
 
-	_, tailPortStr, _ := net.SplitHostPort(tailConn.LocalAddr().String())
 	localProxyAddr := fmt.Sprintf("127.0.0.1:%d", s.localPort)
 
 	// Local liblinphone -> Tailnet PBX
@@ -227,7 +232,13 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 			}
 			s.mu.Lock()
 			s.lastClient = src
+			tc := s.udpTail
+			tp := s.udpTailPort
 			s.mu.Unlock()
+
+			if tc == nil {
+				continue
+			}
 
 			remoteAddr, err := s.resolveRemoteUdp(ctx)
 			if err != nil {
@@ -236,23 +247,66 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 
 			tailIP := s.getIP()
 			tailAddr := ""
-			if tailIP != "" && tailPortStr != "" {
-				tailAddr = net.JoinHostPort(tailIP, tailPortStr)
+			if tailIP != "" && tp != "" {
+				tailAddr = net.JoinHostPort(tailIP, tp)
 			}
 
 			outPacket := s.processOutboundSip(buf[:n], src.String(), localProxyAddr, tailAddr, tailIP)
-			_, _ = tailConn.WriteTo(outPacket, remoteAddr)
+			if _, werr := tc.WriteTo(outPacket, remoteAddr); werr != nil && ctx.Err() == nil {
+				// Socket went stale after network change or Doze — trigger self-healing rebind
+				s.rebindTailUdp()
+			}
 		}
 	}()
 
-	// Tailnet PBX -> Local liblinphone
+	// Tailnet PBX -> Local liblinphone (self-healing: never dies on transient ReadFrom errors)
 	go func() {
 		defer func() { _ = recover() }()
 		buf := make([]byte, 65535)
 		for {
-			n, _, err := tailConn.ReadFrom(buf)
-			if err != nil {
+			if ctx.Err() != nil {
 				return
+			}
+			s.mu.Lock()
+			tc := s.udpTail
+			s.mu.Unlock()
+
+			if tc == nil {
+				newConn, newPort, err := s.openTailUdp()
+				if err != nil {
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(1 * time.Second):
+						continue
+					}
+				}
+				s.mu.Lock()
+				s.udpTail = newConn
+				s.udpTailPort = newPort
+				tc = newConn
+				s.mu.Unlock()
+			}
+
+			n, _, err := tc.ReadFrom(buf)
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				// Reopen tailnet UDP socket while keeping local 127.0.0.1 port alive
+				_ = tc.Close()
+				s.mu.Lock()
+				if s.udpTail == tc {
+					s.udpTail = nil
+					s.udpTailPort = ""
+				}
+				s.mu.Unlock()
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(400 * time.Millisecond):
+				}
+				continue
 			}
 			s.mu.Lock()
 			client := s.lastClient
@@ -268,10 +322,39 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 	go func() {
 		<-ctx.Done()
 		_ = localConn.Close()
-		_ = tailConn.Close()
+		s.mu.Lock()
+		tc := s.udpTail
+		s.udpTail = nil
+		s.mu.Unlock()
+		if tc != nil {
+			_ = tc.Close()
+		}
 	}()
 
 	return nil
+}
+
+func (s *sipRelayInstance) openTailUdp() (net.PacketConn, string, error) {
+	tailConn, err := s.srv.ListenPacket("udp4", ":0")
+	if err != nil {
+		return nil, "", fmt.Errorf("listen tailnet sip udp: %w", err)
+	}
+	_, tailPortStr, _ := net.SplitHostPort(tailConn.LocalAddr().String())
+	return tailConn, tailPortStr, nil
+}
+
+// rebindTailUdp closes the current tailnet UDP socket so the inbound pump reopens a fresh one
+// bound to the active WireGuard/MagicSock stack without disrupting liblinphone's loopback port.
+func (s *sipRelayInstance) rebindTailUdp() {
+	s.mu.Lock()
+	tc := s.udpTail
+	s.udpTail = nil
+	s.udpTailPort = ""
+	s.cachedResolveAt = time.Time{}
+	s.mu.Unlock()
+	if tc != nil {
+		_ = tc.Close()
+	}
 }
 
 func (s *sipRelayInstance) startTcp(ctx context.Context) error {
@@ -319,13 +402,13 @@ func (s *sipRelayInstance) handleTcpConnection(ctx context.Context, clientConn n
 	go func() {
 		defer wg.Done()
 		reader := bufio.NewReader(clientConn)
-		tailIP := s.getIP()
 		tailAddr := remoteConn.LocalAddr().String()
 		for {
 			frame, err := readSipTcpFrame(reader)
 			if err != nil {
 				return
 			}
+			tailIP := s.getIP()
 			rewritten := s.processOutboundSip(frame, clientConn.RemoteAddr().String(), localProxyAddr, tailAddr, tailIP)
 			if _, err := remoteConn.Write(rewritten); err != nil {
 				return
@@ -461,10 +544,22 @@ func (s *sipRelayInstance) resolveRemoteUdp(ctx context.Context) (*net.UDPAddr, 
 	if ip := net.ParseIP(s.remoteHost); ip != nil {
 		return &net.UDPAddr{IP: ip, Port: s.remotePort}, nil
 	}
-	// Resolve MagicDNS (*.ts.net) via tsnet's own resolver
+
+	s.mu.Lock()
+	cached := s.cachedRemoteIP
+	fresh := cached != nil && time.Since(s.cachedResolveAt) < 30*time.Second
+	s.mu.Unlock()
+	if fresh {
+		return &net.UDPAddr{IP: cached, Port: s.remotePort}, nil
+	}
+
+	// Resolve MagicDNS (*.ts.net) via tsnet's own resolver with bounded timeout
+	lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
 	lc, err := s.srv.LocalClient()
 	if err == nil {
-		if status, err := lc.Status(ctx); err == nil && status != nil {
+		if status, err := lc.Status(lookupCtx); err == nil && status != nil {
 			needle := strings.ToLower(strings.TrimSuffix(s.remoteHost, "."))
 			for _, peer := range status.Peer {
 				dnsName := strings.ToLower(strings.TrimSuffix(peer.DNSName, "."))
@@ -472,18 +567,31 @@ func (s *sipRelayInstance) resolveRemoteUdp(ctx context.Context) (*net.UDPAddr, 
 				if dnsName == needle || hostName == needle {
 					for _, addr := range peer.TailscaleIPs {
 						if addr.Is4() {
-							return &net.UDPAddr{IP: addr.AsSlice(), Port: s.remotePort}, nil
+							resolved := net.IP(addr.AsSlice())
+							s.mu.Lock()
+							s.cachedRemoteIP = resolved
+							s.cachedResolveAt = time.Now()
+							s.mu.Unlock()
+							return &net.UDPAddr{IP: resolved, Port: s.remotePort}, nil
 						}
 					}
 				}
 			}
 		}
 	}
-	ips, err := net.DefaultResolver.LookupIP(ctx, "ip4", s.remoteHost)
-	if err != nil || len(ips) == 0 {
-		return nil, fmt.Errorf("cannot resolve %s", s.remoteHost)
+	ips, err := net.DefaultResolver.LookupIP(lookupCtx, "ip4", s.remoteHost)
+	if err == nil && len(ips) > 0 {
+		s.mu.Lock()
+		s.cachedRemoteIP = ips[0]
+		s.cachedResolveAt = time.Now()
+		s.mu.Unlock()
+		return &net.UDPAddr{IP: ips[0], Port: s.remotePort}, nil
 	}
-	return &net.UDPAddr{IP: ips[0], Port: s.remotePort}, nil
+	// Fall back to last-known resolved IP during transient resolver hiccups
+	if cached != nil {
+		return &net.UDPAddr{IP: cached, Port: s.remotePort}, nil
+	}
+	return nil, fmt.Errorf("cannot resolve %s", s.remoteHost)
 }
 
 func (s *sipRelayInstance) cleanupLoop(ctx context.Context) {
