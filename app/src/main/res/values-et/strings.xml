@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP-aadressid vajavad SIP-konto liini</string>
     <string name="route_err_invalid_number_for_sim">„%1$s” ei ole SIM-kõne jaoks sobiv number.</string>
     <string name="route_err_invalid_sip_target">„%1$s” ei ole kehtiv SIP-aadress.</string>
+    <string name="messages_copy">Kopeeri sõnum</string>
+    <string name="messages_copied">Kopeeritud</string>
+    <string name="messages_delete_single">Kustuta sõnum</string>
 </resources>

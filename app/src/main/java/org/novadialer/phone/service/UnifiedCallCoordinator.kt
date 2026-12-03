@@ -635,25 +635,27 @@ class UnifiedCallCoordinator(
 
         val eng = ensureEngine()
             ?: return VoipMessageSendResult.Failed(engineInitError ?: appContext.getString(R.string.route_err_sip_engine))
+        val canonicalRemote = VoipMessageRepository.canonicalizeRemoteAddress(cleanTarget, account.domain)
+        val canonicalThreadKey = VoipMessageRepository.threadKeyOf(accountId, canonicalRemote, account.domain)
         val msgId = eng.sendSipMessage(accountId, cleanTarget, cleanBody)
-        val label = displayName.trim().ifBlank { VoipMessageRepository.normalizeRemoteAddress(cleanTarget) }
+        val label = displayName.trim().ifBlank { canonicalRemote.substringBefore('@').ifBlank { canonicalRemote } }
         return if (msgId != null) {
             voipMessageRepository?.recordOutgoing(
                 accountId = accountId,
-                remoteAddress = cleanTarget,
+                remoteAddress = canonicalRemote,
                 remoteDisplayName = label,
                 body = cleanBody,
                 status = VoipMessageStatus.SENDING,
                 transport = VoipMessageTransport.SIP_SIMPLE,
                 externalId = msgId
             )
-            VoipMessageSendResult.Dispatched(msgId)
+            VoipMessageSendResult.Dispatched(msgId, canonicalThreadKey)
         } else {
             val stateLabel = appContext.getString((status.state).labelRes)
             val err = appContext.getString(R.string.route_err_sip_offline, account.effectiveLabel, stateLabel)
             voipMessageRepository?.recordOutgoing(
                 accountId = accountId,
-                remoteAddress = cleanTarget,
+                remoteAddress = canonicalRemote,
                 remoteDisplayName = label,
                 body = cleanBody,
                 status = VoipMessageStatus.FAILED,
@@ -1007,9 +1009,14 @@ class UnifiedCallCoordinator(
         body: String,
         messageId: String
     ) {
+        val account = sipAccountRepository.getAccounts().firstOrNull { it.id == accountId }
+        val canonicalRemote = VoipMessageRepository.canonicalizeRemoteAddress(
+            fromAddress,
+            account?.domain.orEmpty()
+        )
         val saved = voipMessageRepository?.recordIncoming(
             accountId = accountId,
-            remoteAddress = fromAddress,
+            remoteAddress = canonicalRemote,
             remoteDisplayName = fromName,
             body = body,
             transport = VoipMessageTransport.SIP_SIMPLE,
@@ -1019,8 +1026,7 @@ class UnifiedCallCoordinator(
         if (activeMessageThreadKey == saved.threadKey) {
             voipMessageRepository.markThreadRead(saved.threadKey)
         } else {
-            val lineLabel = sipAccountRepository.getAccounts()
-                .firstOrNull { it.id == accountId }?.effectiveLabel ?: "SIP"
+            val lineLabel = account?.effectiveLabel ?: "SIP"
             SipForegroundService.showIncomingMessageNotification(
                 context = appContext,
                 lineLabel = lineLabel,

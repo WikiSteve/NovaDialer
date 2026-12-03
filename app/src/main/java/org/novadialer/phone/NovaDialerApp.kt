@@ -46,6 +46,9 @@ class NovaDialerApp : Application() {
         sipAccountRepository = SipAccountRepository(this)
         callLogRepository = UnifiedCallLogRepository(this, simRepository, sipAccountRepository)
         voipMessageRepository = VoipMessageRepository(this)
+        sipAccountRepository.getAccounts().forEach { acc ->
+            voipMessageRepository.migrateThreadsForAccountDomain(acc.id, acc.domain)
+        }
         glyphManager = NothingGlyphManager(this)
         embeddedTailscaleManager = EmbeddedTailscaleManager(
             context = this,

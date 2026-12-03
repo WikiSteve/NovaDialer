@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP adresēm nepieciešama SIP konta līnija</string>
     <string name="route_err_invalid_number_for_sim">“%1$s” nav derīgs SIM zvana numurs.</string>
     <string name="route_err_invalid_sip_target">“%1$s” nav derīga SIP adrese.</string>
+    <string name="messages_copy">Kopēt ziņu</string>
+    <string name="messages_copied">Nokopēts</string>
+    <string name="messages_delete_single">Dzēst ziņu</string>
 </resources>

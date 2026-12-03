@@ -160,8 +160,59 @@ class VoipMessageRepository(context: Context) {
         return out
     }
 
+    fun deleteMessage(messageId: String) {
+        dbHelper.writableDatabase.delete(TABLE_MESSAGES, "id = ?", arrayOf(messageId))
+        refreshConversations()
+    }
+
     fun deleteThread(threadKey: String) {
         dbHelper.writableDatabase.delete(TABLE_MESSAGES, "thread_key = ?", arrayOf(threadKey))
+        refreshConversations()
+    }
+
+    /**
+     * Merges any legacy split threads (e.g. bare "100" vs "100@pbx.local") into one canonical
+     * thread per (accountId, user@domain) so sent and received messages always stay together.
+     */
+    fun migrateThreadsForAccountDomain(accountId: String, accountDomain: String) {
+        val cleanDomain = accountDomain.trim().lowercase().substringBefore(':')
+        if (accountId.isBlank() || cleanDomain.isEmpty()) return
+        val db = dbHelper.writableDatabase
+        val updates = mutableListOf<Triple<String, String, String>>()
+        db.query(
+            TABLE_MESSAGES,
+            arrayOf("id", "remote_address", "thread_key"),
+            "account_id = ?",
+            arrayOf(accountId),
+            null,
+            null,
+            null
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val addr = c.getString(1)
+                val oldKey = c.getString(2)
+                val canonical = canonicalizeRemoteAddress(addr, cleanDomain)
+                val newKey = threadKeyOf(accountId, canonical, cleanDomain)
+                if (newKey != oldKey || canonical != addr) {
+                    updates.add(Triple(id, canonical, newKey))
+                }
+            }
+        }
+        if (updates.isEmpty()) return
+        db.beginTransaction()
+        try {
+            for ((id, canonical, newKey) in updates) {
+                val values = ContentValues().apply {
+                    put("remote_address", canonical)
+                    put("thread_key", newKey)
+                }
+                db.update(TABLE_MESSAGES, values, "id = ?", arrayOf(id))
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
         refreshConversations()
     }
 
@@ -264,17 +315,38 @@ class VoipMessageRepository(context: Context) {
         private const val DB_VERSION = 1
         private const val TABLE_MESSAGES = "voip_messages"
 
-        fun normalizeRemoteAddress(raw: String): String =
-            raw.trim()
+        fun normalizeRemoteAddress(raw: String): String {
+            val noScheme = raw.trim()
                 .removePrefix("sip:")
                 .removePrefix("SIP:")
                 .removePrefix("sips:")
                 .removePrefix("SIPS:")
                 .substringBefore(';')
                 .trim()
+            // Strip optional :port on IPv4/domain host so 100@pbx:5060 and 100@pbx share one thread
+            val atIdx = noScheme.indexOf('@')
+            if (atIdx > 0) {
+                val user = noScheme.substring(0, atIdx)
+                val hostPart = noScheme.substring(atIdx + 1)
+                val hostNoPort = if (hostPart.startsWith("[")) hostPart else hostPart.substringBefore(':')
+                return "$user@$hostNoPort"
+            }
+            return noScheme
+        }
 
-        fun threadKeyOf(accountId: String, remoteAddress: String): String =
-            "${accountId.trim()}|${normalizeRemoteAddress(remoteAddress).lowercase()}"
+        /**
+         * Canonicalizes a SIP peer address by expanding a bare extension/username with [defaultDomain]
+         * so outgoing ("100") and incoming ("100@pbx.local") messages always map to the same thread.
+         */
+        fun canonicalizeRemoteAddress(raw: String, defaultDomain: String = ""): String {
+            val base = normalizeRemoteAddress(raw)
+            if (base.isEmpty() || base.contains('@')) return base
+            val dom = defaultDomain.trim().substringBefore(':')
+            return if (dom.isNotEmpty()) "$base@$dom" else base
+        }
+
+        fun threadKeyOf(accountId: String, remoteAddress: String, defaultDomain: String = ""): String =
+            "${accountId.trim()}|${canonicalizeRemoteAddress(remoteAddress, defaultDomain).lowercase()}"
 
         fun isValidSipMessageTarget(raw: String): Boolean {
             val cleaned = normalizeRemoteAddress(raw)

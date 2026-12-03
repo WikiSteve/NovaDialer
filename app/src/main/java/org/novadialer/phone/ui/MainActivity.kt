@@ -1026,6 +1026,9 @@ private fun NovaDialerMainScreen(
                     activeMessageThreadKey = null
                     app.callCoordinator.placeCall(target, CallLineId.Sip(accountId), displayName)
                 },
+                onDeleteMessage = { msgId ->
+                    app.voipMessageRepository.deleteMessage(msgId)
+                },
                 onDeleteThread = {
                     activeMessageThreadKey = null
                     app.voipMessageRepository.deleteThread(threadKey)
@@ -1045,7 +1048,9 @@ private fun NovaDialerMainScreen(
             onSend = { accountId, target, body ->
                 val result = app.callCoordinator.sendSipMessage(accountId, target, body)
                 if (result is VoipMessageSendResult.Dispatched) {
-                    activeMessageThreadKey = VoipMessageRepository.threadKeyOf(accountId, target)
+                    activeMessageThreadKey = result.threadKey.ifBlank {
+                        VoipMessageRepository.threadKeyOf(accountId, target)
+                    }
                 }
                 result
             },

@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP-Adressen benötigen eine SIP-Konto-Leitung</string>
     <string name="route_err_invalid_number_for_sim">„%1$s“ ist keine gültige Nummer für einen SIM-Anruf.</string>
     <string name="route_err_invalid_sip_target">„%1$s“ ist keine gültige SIP-Adresse.</string>
+    <string name="messages_copy">Nachricht kopieren</string>
+    <string name="messages_copied">In Zwischenablage kopiert</string>
+    <string name="messages_delete_single">Nachricht löschen</string>
 </resources>

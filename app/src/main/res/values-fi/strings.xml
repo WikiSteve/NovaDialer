@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP-osoitteet edellyttävät SIP-tilin linjaa</string>
     <string name="route_err_invalid_number_for_sim">”%1$s” ei ole kelvollinen SIM-puhelun numero.</string>
     <string name="route_err_invalid_sip_target">”%1$s” ei ole kelvollinen SIP-osoite.</string>
+    <string name="messages_copy">Kopioi viesti</string>
+    <string name="messages_copied">Kopioitu leikepöydälle</string>
+    <string name="messages_delete_single">Poista viesti</string>
 </resources>

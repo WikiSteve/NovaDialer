@@ -26,6 +26,15 @@ class VoipMessageTest {
     }
 
     @Test
+    fun outgoingBareExtensionAndIncomingFullSipUriShareSameThread() {
+        val outgoingKey = VoipMessageRepository.threadKeyOf("acc-1", "100", "pbx.local")
+        val incomingKey = VoipMessageRepository.threadKeyOf("acc-1", "sip:100@pbx.local:5060;transport=udp", "pbx.local")
+        assertEquals(outgoingKey, incomingKey)
+        assertEquals("100@pbx.local", VoipMessageRepository.canonicalizeRemoteAddress("100", "pbx.local"))
+        assertEquals("100@pbx.local", VoipMessageRepository.canonicalizeRemoteAddress("sip:100@pbx.local:5060", "pbx.local"))
+    }
+
+    @Test
     fun sipMessageTargetValidationRejectsBlankAndWhitespace() {
         assertTrue(VoipMessageRepository.isValidSipMessageTarget("sip:100@pbx.local"))
         assertTrue(VoipMessageRepository.isValidSipMessageTarget("alice@example.com"))

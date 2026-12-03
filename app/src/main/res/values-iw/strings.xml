@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">כתובות SIP דורשות קו חשבון SIP</string>
     <string name="route_err_invalid_number_for_sim">„%1$s” אינה מספר חוקי לשיחת SIM.</string>
     <string name="route_err_invalid_sip_target">„%1$s” אינה כתובת SIP חוקית.</string>
+    <string name="messages_copy">העתק הודעה</string>
+    <string name="messages_copied">הועתק ללוח</string>
+    <string name="messages_delete_single">מחק הודעה</string>
 </resources>

@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">Для SIP-адрес потрібна лінія SIP-акаунта</string>
     <string name="route_err_invalid_number_for_sim">«%1$s» — неприпустимий номер для виклику через SIM.</string>
     <string name="route_err_invalid_sip_target">«%1$s» — неприпустима SIP-адреса.</string>
+    <string name="messages_copy">Копіювати повідомлення</string>
+    <string name="messages_copied">Скопійовано</string>
+    <string name="messages_delete_single">Видалити повідомлення</string>
 </resources>

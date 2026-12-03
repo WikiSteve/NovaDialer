@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIPアドレスにはSIPアカウント回線が必要です</string>
     <string name="route_err_invalid_number_for_sim">「%1$s」はSIM通話に使用できない番号です。</string>
     <string name="route_err_invalid_sip_target">「%1$s」は有効なSIPアドレスではありません。</string>
+    <string name="messages_copy">メッセージをコピー</string>
+    <string name="messages_copied">コピーしました</string>
+    <string name="messages_delete_single">メッセージを削除</string>
 </resources>

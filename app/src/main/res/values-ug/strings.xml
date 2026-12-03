@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP ئادرېسلىرى SIP ھېسابات لىنىيەسىنى تەلەپ قىلىدۇ</string>
     <string name="route_err_invalid_number_for_sim">«%1$s» SIM چاقىرىقى ئۈچۈن ئىناۋەتلىك نومۇر ئەمەس.</string>
     <string name="route_err_invalid_sip_target">«%1$s» ئىناۋەتلىك SIP ئادرېسى ئەمەس.</string>
+    <string name="messages_copy">ئۇچۇرنى كۆچۈرۈش</string>
+    <string name="messages_copied">كۆچۈرۈلدى</string>
+    <string name="messages_delete_single">ئۇچۇرنى ئۆچۈرۈش</string>
 </resources>

@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP 位址需要 SIP 帳戶線路</string>
     <string name="route_err_invalid_number_for_sim">「%1$s」不是有效的 SIM 通話號碼。</string>
     <string name="route_err_invalid_sip_target">「%1$s」不是有效的 SIP 位址。</string>
+    <string name="messages_copy">複製訊息</string>
+    <string name="messages_copied">已複製到剪貼簿</string>
+    <string name="messages_delete_single">刪除訊息</string>
 </resources>

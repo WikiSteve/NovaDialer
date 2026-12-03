@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">نشانی‌های SIP به خط حساب SIP نیاز دارند</string>
     <string name="route_err_invalid_number_for_sim">«%1$s» شماره معتبری برای تماس SIM نیست.</string>
     <string name="route_err_invalid_sip_target">«%1$s» نشانی SIP معتبری نیست.</string>
+    <string name="messages_copy">کپی پیام</string>
+    <string name="messages_copied">در کلیپ‌بورد کپی شد</string>
+    <string name="messages_delete_single">حذف پیام</string>
 </resources>

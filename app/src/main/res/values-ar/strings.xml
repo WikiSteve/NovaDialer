@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">تتطلب عناوين SIP خط حساب SIP</string>
     <string name="route_err_invalid_number_for_sim">«%1$s» ليس رقمًا صالحًا لمكالمة SIM.</string>
     <string name="route_err_invalid_sip_target">«%1$s» ليس عنوان SIP صالحًا.</string>
+    <string name="messages_copy">نسخ الرسالة</string>
+    <string name="messages_copied">تم النسخ إلى الحافظة</string>
+    <string name="messages_delete_single">حذف الرسالة</string>
 </resources>

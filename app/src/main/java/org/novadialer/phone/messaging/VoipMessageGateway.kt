@@ -6,7 +6,7 @@ import org.novadialer.phone.model.VoipMessageTransport
  * Result of sending a VoIP text message through either SIP SIMPLE (RFC 3428) or a VoIP SMS gateway.
  */
 sealed class VoipMessageSendResult {
-    data class Dispatched(val externalMessageId: String) : VoipMessageSendResult()
+    data class Dispatched(val externalMessageId: String, val threadKey: String = "") : VoipMessageSendResult()
     data class Failed(val reason: String) : VoipMessageSendResult()
 }
 

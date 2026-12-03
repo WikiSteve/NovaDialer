@@ -258,4 +258,7 @@
     <string name="sip_uri_needs_sip_line">SIP addresses require a SIP account line</string>
     <string name="route_err_invalid_number_for_sim">“%1$s” is not a valid number for a SIM call.</string>
     <string name="route_err_invalid_sip_target">“%1$s” is not a valid SIP address.</string>
+    <string name="messages_copy">Copy message</string>
+    <string name="messages_copied">Copied to clipboard</string>
+    <string name="messages_delete_single">Delete message</string>
 </resources>

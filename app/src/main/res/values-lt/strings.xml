@@ -245,4 +245,7 @@
     <string name="sip_uri_needs_sip_line">SIP adresams reikia SIP paskyros linijos</string>
     <string name="route_err_invalid_number_for_sim">„%1$s“ netinkamas SIM skambučio numeris.</string>
     <string name="route_err_invalid_sip_target">„%1$s“ netinkamas SIP adresas.</string>
+    <string name="messages_copy">Kopijuoti žinutę</string>
+    <string name="messages_copied">Nukopijuota</string>
+    <string name="messages_delete_single">Ištrinti žinutę</string>
 </resources>
