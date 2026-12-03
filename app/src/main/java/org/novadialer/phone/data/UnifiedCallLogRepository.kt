@@ -130,20 +130,34 @@ class UnifiedCallLogRepository(
     }
 
     fun deleteCallRecord(record: UnifiedCallRecord) {
+        deleteCallRecords(listOf(record))
+    }
+
+    fun deleteCallRecords(records: List<UnifiedCallRecord>) {
+        if (records.isEmpty()) return
         ioScope.launch {
-            if (record.localDbId != null) {
-                writableDatabase.delete("sip_call_logs", "id = ?", arrayOf(record.localDbId.toString()))
-            } else if (record.systemCallLogId != null) {
-                if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.WRITE_CALL_LOG)
-                    == PackageManager.PERMISSION_GRANTED
-                ) {
-                    runCatching {
-                        appContext.contentResolver.delete(
-                            CallLog.Calls.CONTENT_URI,
-                            "${CallLog.Calls._ID} = ?",
-                            arrayOf(record.systemCallLogId.toString())
-                        )
-                    }
+            val localIds = records.mapNotNull { it.localDbId }
+            if (localIds.isNotEmpty()) {
+                val placeholders = localIds.joinToString(",") { "?" }
+                writableDatabase.delete(
+                    "sip_call_logs",
+                    "id IN ($placeholders)",
+                    localIds.map { it.toString() }.toTypedArray()
+                )
+            }
+
+            val sysIds = records.mapNotNull { it.systemCallLogId }
+            if (sysIds.isNotEmpty() &&
+                ContextCompat.checkSelfPermission(appContext, Manifest.permission.WRITE_CALL_LOG)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                val placeholders = sysIds.joinToString(",") { "?" }
+                runCatching {
+                    appContext.contentResolver.delete(
+                        CallLog.Calls.CONTENT_URI,
+                        "${CallLog.Calls._ID} IN ($placeholders)",
+                        sysIds.map { it.toString() }.toTypedArray()
+                    )
                 }
             }
             refreshAll()

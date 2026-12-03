@@ -31,6 +31,14 @@ enum class ProviderPreset(
         defaultPort = 5060,
         defaultTransport = SipTransport.UDP
     ),
+    TAILSCALE_PBX(
+        nameRes = null,
+        brandName = "Tailscale PBX",
+        regionTag = "Tailnet",
+        defaultDomain = "pbx.ts.net",
+        defaultPort = 5060,
+        defaultTransport = SipTransport.UDP
+    ),
     LINPHONE(
         nameRes = null,
         brandName = "Linphone.org",

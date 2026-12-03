@@ -185,4 +185,15 @@
     <string name="faq_a5">Свае гудкі прайграваюць выбраны лакальны аўдыяфайл падчас дазвону. Nothing Glyph запускае фірмовыя патарны на Nothing Phone без старонніх SDK. OLED Pitch Black выкарыстоўвае сапраўдны #000000 з акцэнтамі Material You.</string>
     <string name="faq_q6">Якія тэхналогіі і адкрытыя кампаненты выкарыстоўваюцца ў NovaDialer?</string>
     <string name="faq_a6">Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX, Linphone SDK (liblinphone, GPLv3) для SIP/RTP без Firebase/GMS, Android Telecom (InCallService + Self-Managed ConnectionService) і AndroidKeyStore AES-256-GCM. Аб’ядноўвае ідэі open-source Fossify Phone і LibreDial — 100% Telemetry Free.</string>
+    <string name="recents_selected_count">Выбрана: %1$d</string>
+    <string name="select_all">Выбраць усе</string>
+    <string name="contact_action_sms">SMS</string>
+    <string name="contact_action_copy">Капіяваць</string>
+    <string name="contact_number_copied">Нумар скапіяваны</string>
+    <string name="contact_call_via_section">Патэлефанаваць праз лінію</string>
+    <string name="tailscale_title">Tailscale VPN</string>
+    <string name="tailscale_connected">Падключана (%1$s) • Прамы SIP/RTP</string>
+    <string name="tailscale_disconnected">Адключана — адкрыйце Tailscale для АТС у Tailnet</string>
+    <string name="tailscale_not_installed">Праграма Tailscale не знойдзена (падтрымка 100.x і .ts.net)</string>
+    <string name="tailscale_open">Адкрыць</string>
 </resources>

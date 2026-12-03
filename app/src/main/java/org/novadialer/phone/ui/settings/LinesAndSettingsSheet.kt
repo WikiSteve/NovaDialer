@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -95,6 +96,8 @@ import org.novadialer.phone.model.SimLineDescriptor
 import org.novadialer.phone.model.SipAccount
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.ThemeMode
+import org.novadialer.phone.network.TailscaleMonitor
+import org.novadialer.phone.network.TailscaleStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +106,9 @@ fun LinesAndSettingsSheet(
     sipAccounts: List<SipAccount>,
     statuses: Map<String, AccountStatus>,
     sipLogsFlow: StateFlow<List<String>>,
+    tailscaleStatus: TailscaleStatus,
+    onRefreshTailscale: () -> Unit,
+    onOpenTailscale: () -> Unit,
     settings: AppSettings,
     isDefaultDialer: Boolean,
     onRequestDefaultDialer: () -> Unit,
@@ -244,7 +250,69 @@ fun LinesAndSettingsSheet(
                         }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
+            }
+
+            // Tailscale VPN Mesh Integration Card
+            item(key = "tailscale_card", contentType = "banner") {
+                val tsColor = if (tailscaleStatus.isConnected) Color(0xFF34A853) else MaterialTheme.colorScheme.outline
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.VpnLock,
+                            contentDescription = null,
+                            tint = if (tailscaleStatus.isConnected) Color(0xFF34A853) else MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(R.string.tailscale_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(tsColor)
+                                )
+                            }
+                            val statusText = when {
+                                tailscaleStatus.isConnected && tailscaleStatus.tailscaleIp != null ->
+                                    stringResource(R.string.tailscale_connected, tailscaleStatus.tailscaleIp)
+                                tailscaleStatus.isInstalled ->
+                                    stringResource(R.string.tailscale_disconnected)
+                                else ->
+                                    stringResource(R.string.tailscale_not_installed)
+                            }
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(onClick = onRefreshTailscale, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        if (tailscaleStatus.isInstalled) {
+                            TextButton(onClick = onOpenTailscale) {
+                                Text(stringResource(R.string.tailscale_open))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
 
             // ================= SIM CARDS =================
@@ -378,13 +446,30 @@ fun LinesAndSettingsSheet(
                             )
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = acc.effectiveLabel,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = acc.effectiveLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (TailscaleMonitor.isTailscaleAddress(acc.domain)) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.tertiaryContainer
+                                        ) {
+                                            Text(
+                                                text = "Tailnet",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = "${acc.username}@${acc.domain}:${acc.port} (${acc.transport.label})",
                                     style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),

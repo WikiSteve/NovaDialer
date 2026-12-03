@@ -15,6 +15,7 @@ import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SipAccount
 import org.novadialer.phone.model.SipTransport
+import org.novadialer.phone.network.TailscaleMonitor
 import java.util.UUID
 import org.linphone.core.RegistrationState as LinRegState
 
@@ -161,12 +162,15 @@ class LinphoneEngine(context: Context, private val listener: VoipEngineListener)
         params.setPushNotificationAllowed(false)
         params.isOutboundProxyEnabled = true
 
-        if (!isLocalAddress(domain)) {
+        val isTailnet = TailscaleMonitor.isTailscaleAddress(domain)
+        if (!isLocalAddress(domain) && !isTailnet) {
             val natPolicy = core.createNatPolicy()
             natPolicy.stunServer = "stun.zadarma.com"
             natPolicy.setStunEnabled(true)
             natPolicy.setIceEnabled(false)
             params.natPolicy = natPolicy
+        } else if (isTailnet) {
+            log("[${acc.effectiveLabel}] Tailscale mesh detected — direct RTP (STUN disabled)")
         }
 
         val linAccount = core.createAccount(params)

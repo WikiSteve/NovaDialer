@@ -27,7 +27,9 @@ Most Android users who rely on both cellular SIMs and SIP/VoIP (office PBX, Aste
 - **Google Pixel-Style In-Call Screen:** Unified Material You call UI for both cellular (`InCallService`) and SIP (`LinphoneEngine`), with proximity sensor blanking, DTMF keypad, audio route switcher, hold/swap/conference merge, **Custom Ringback tones**, and **Nothing Glyph** support.
 - **Unified Recents + Fast T9:** Merges system cellular call logs and local SIP call logs chronologically with `All / SIM / SIP` filters and pre-indexed multilingual T9 search.
 - **OLED Pitch Black (`#000000`) + Material You:** True pitch-black surfaces with dynamic wallpaper accents.
-- **15 Built-In Global VoIP Presets:** Local PBX / LAN, Linphone.org, VoIP.ms, Telnyx, Twilio, OnSIP, Callcentric, sipgate, FRITZ!Box, OVHcloud, Zadarma, SIPNET, Mango Office, Brastel 050, plus Custom SIP.
+- **Tailscale VPN Mesh Integration:** Automatically detects active Tailscale VPN (`100.64.0.0/10` CGNAT & `*.ts.net` MagicDNS), disables public STUN for direct WireGuard SIP/RTP audio, auto-refreshes SIP registrations on VPN connect, includes a `Tailscale PBX` preset and status card with 1-tap Tailscale launch.
+- **Contact Card & Batch Call Log Cleanup:** Tapping a contact opens a rich Contact Card (pick any SIM/SIP line, SMS, Dialpad, Copy, Favorite, recent history); long-pressing in Recents enables multi-select batch deletion for both SIM and SIP logs.
+- **16 Built-In Global VoIP Presets:** Local PBX / LAN, Tailscale PBX, Linphone.org, VoIP.ms, Telnyx, Twilio, OnSIP, Callcentric, sipgate, FRITZ!Box, OVHcloud, Zadarma, SIPNET, Mango Office, Brastel 050, plus Custom SIP.
 
 ---
 

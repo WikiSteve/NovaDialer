@@ -198,4 +198,15 @@
     <string name="faq_a5">Custom Ringback plays your chosen local audio file during dialing via USAGE_VOICE_COMMUNICATION. Nothing Glyph triggers custom pulse patterns on Nothing Phone without external SDKs. OLED Pitch Black sets true #000000 surfaces while preserving Material You dynamic accents.</string>
     <string name="faq_q6">What open-source components and stack does NovaDialer use?</string>
     <string name="faq_a6">Built with Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX (Core, Lifecycle, Activity, Navigation, Coroutines), Linphone SDK (liblinphone, GPLv3) for SIP/RTP (Opus, G.722, PCMU/PCMA, AEC) with Firebase/GMS stripped, Android Telecom (InCallService &amp; Self-Managed ConnectionService), and AndroidKeyStore AES-256-GCM. Combines ideas from open-source Fossify Phone and LibreDial — 100% Telemetry Free, zero ads, zero tracking, allowBackup disabled.</string>
+    <string name="recents_selected_count">Selected: %1$d</string>
+    <string name="select_all">Select all</string>
+    <string name="contact_action_sms">Message</string>
+    <string name="contact_action_copy">Copy</string>
+    <string name="contact_number_copied">Number copied</string>
+    <string name="contact_call_via_section">Call via line</string>
+    <string name="tailscale_title">Tailscale VPN</string>
+    <string name="tailscale_connected">Connected (%1$s) • Direct SIP/RTP</string>
+    <string name="tailscale_disconnected">Disconnected — open Tailscale to reach Tailnet PBX</string>
+    <string name="tailscale_not_installed">Tailscale app not detected (supports 100.x &amp; .ts.net)</string>
+    <string name="tailscale_open">Open</string>
 </resources>

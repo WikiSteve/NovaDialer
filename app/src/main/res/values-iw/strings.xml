@@ -185,4 +185,15 @@
     <string name="faq_a5">צליל החיוג מנגן קובץ שמע מקומי בזמן החיוג. Nothing Glyph פועל במכשירי Nothing Phone ללא SDK חיצוני. OLED שחור משתמש ב-#000000 אמיתי עם צבעי Material You.</string>
     <string name="faq_q6">באילו רכיבי קוד פתוח וטכנולוגיות משתמש NovaDialer?</string>
     <string name="faq_a6">נבנה עם Kotlin, Jetpack Compose (Material 3 / Material You), AndroidX, Linphone SDK (liblinphone, GPLv3) ללא Firebase/GMS, Android Telecom (InCallService + Self-Managed ConnectionService) ו-AndroidKeyStore AES-256-GCM. משלב רעיונות מ-Fossify Phone ו-LibreDial — 100% Telemetry Free.</string>
+    <string name="recents_selected_count">נבחרו: %1$d</string>
+    <string name="select_all">בחר הכל</string>
+    <string name="contact_action_sms">הודעה</string>
+    <string name="contact_action_copy">העתק</string>
+    <string name="contact_number_copied">המספר הועתק</string>
+    <string name="contact_call_via_section">חיוג דרך קו</string>
+    <string name="tailscale_title">Tailscale VPN</string>
+    <string name="tailscale_connected">מחובר (%1$s) • SIP/RTP ישיר</string>
+    <string name="tailscale_disconnected">מנותק — פתח את Tailscale לחיבור למרכזיית Tailnet</string>
+    <string name="tailscale_not_installed">אפליקציית Tailscale לא זוהתה (תומך ב-100.x ו-.ts.net)</string>
+    <string name="tailscale_open">פתח</string>
 </resources>

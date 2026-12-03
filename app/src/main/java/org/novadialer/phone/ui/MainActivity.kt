@@ -8,13 +8,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,14 +55,17 @@ import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Star
@@ -94,6 +101,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -117,6 +125,7 @@ import org.novadialer.phone.model.DeviceContact
 import org.novadialer.phone.model.FavoriteContact
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.UnifiedCallRecord
+import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.routing.ListTapDecision
 import org.novadialer.phone.routing.TapSource
 import org.novadialer.phone.service.CallPlacementResult
@@ -125,6 +134,7 @@ import org.novadialer.phone.service.SipForegroundService
 import org.novadialer.phone.telecom.DefaultDialerHelper
 import org.novadialer.phone.ui.components.LinePickerDialog
 import org.novadialer.phone.ui.components.StrictRouteErrorDialog
+import org.novadialer.phone.ui.contacts.ContactCardSheet
 import org.novadialer.phone.ui.dialpad.DialpadSheet
 import org.novadialer.phone.ui.incall.InCallActivity
 import org.novadialer.phone.ui.settings.LinesAndSettingsSheet
@@ -222,10 +232,13 @@ private fun NovaDialerMainScreen(
     val callState by app.callCoordinator.callState.collectAsState()
     val callLogs by app.callLogRepository.callLogs.collectAsState()
     val favorites by app.callLogRepository.favorites.collectAsState()
+    val tailscaleStatus by app.tailscaleMonitor.status.collectAsState()
     val strictError by app.callCoordinator.lastStrictError.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(1) }
     var recentsFilter by remember { mutableStateOf(RecentsFilter.ALL) }
+    var selectedRecentKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedContactForCard by remember { mutableStateOf<DeviceContact?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showDialpad by remember { mutableStateOf(false) }
     var dialpadNumber by remember { mutableStateOf("") }
@@ -310,6 +323,7 @@ private fun NovaDialerMainScreen(
                 hasPhonePermission = hasPermission(context, Manifest.permission.READ_PHONE_STATE)
                 app.simRepository.refreshSims()
                 app.callLogRepository.refreshAll()
+                app.tailscaleMonitor.refresh(notifyIfChanged = true)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -319,6 +333,16 @@ private fun NovaDialerMainScreen(
     LaunchedEffect(hasContactsPermission) {
         if (hasContactsPermission) {
             deviceContacts = withContext(Dispatchers.IO) { loadDeviceContacts(context) }
+        }
+    }
+
+    // Exit Recents multi-select mode cleanly on back press or tab switch
+    BackHandler(enabled = selectedRecentKeys.isNotEmpty()) {
+        selectedRecentKeys = emptySet()
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != 1 && selectedRecentKeys.isNotEmpty()) {
+            selectedRecentKeys = emptySet()
         }
     }
 
@@ -671,7 +695,27 @@ private fun NovaDialerMainScreen(
                     hasVisibleSipLogs = hasVisibleSipLogs,
                     listState = recentsListState,
                     filter = recentsFilter,
-                    onFilterChange = { recentsFilter = it },
+                    selectedKeys = selectedRecentKeys,
+                    onFilterChange = {
+                        recentsFilter = it
+                        selectedRecentKeys = emptySet()
+                    },
+                    onToggleSelect = { key ->
+                        selectedRecentKeys = if (key in selectedRecentKeys) {
+                            selectedRecentKeys - key
+                        } else {
+                            selectedRecentKeys + key
+                        }
+                    },
+                    onSelectAll = {
+                        selectedRecentKeys = filteredLogs.map { it.uniqueKey }.toSet()
+                    },
+                    onClearSelection = { selectedRecentKeys = emptySet() },
+                    onDeleteSelected = {
+                        val toDelete = filteredLogs.filter { it.uniqueKey in selectedRecentKeys }
+                        app.callLogRepository.deleteCallRecords(toDelete)
+                        selectedRecentKeys = emptySet()
+                    },
                     onCall = { rec ->
                         handleListTap(
                             TapSource.Recent(
@@ -707,7 +751,8 @@ private fun NovaDialerMainScreen(
                             )
                         )
                     },
-                    onCall = { contact ->
+                    onOpenContactCard = { contact -> selectedContactForCard = contact },
+                    onQuickCall = { contact ->
                         handleListTap(TapSource.Contact(contact.number, contact.name))
                     }
                 )
@@ -740,6 +785,9 @@ private fun NovaDialerMainScreen(
             sipAccounts = sipAccounts,
             statuses = sipStatuses,
             sipLogsFlow = app.callCoordinator.sipLogs,
+            tailscaleStatus = tailscaleStatus,
+            onRefreshTailscale = { app.tailscaleMonitor.refresh(notifyIfChanged = true) },
+            onOpenTailscale = { TailscaleMonitor.launchTailscaleApp(context) },
             settings = settings,
             isDefaultDialer = isDefaultDialer,
             onRequestDefaultDialer = requestDefaultDialer,
@@ -779,6 +827,34 @@ private fun NovaDialerMainScreen(
             onSetAutoStartSip = { app.settingsRepository.setAutoStartSipOnBoot(it) },
             onSetGlyphEnabled = { app.settingsRepository.setNothingGlyphEnabled(it) },
             onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    // Contact Card Sheet (opens on contact tap instead of immediate call)
+    selectedContactForCard?.let { contact ->
+        ContactCardSheet(
+            contact = contact,
+            lines = availableLines,
+            recentHistory = callLogs,
+            onCallDefault = {
+                selectedContactForCard = null
+                handleListTap(TapSource.Contact(contact.number, contact.name))
+            },
+            onCallViaLine = { chosenLine ->
+                selectedContactForCard = null
+                app.callCoordinator.placeCall(contact.number, chosenLine, contact.name)
+            },
+            onOpenInDialpad = {
+                selectedContactForCard = null
+                dialpadNumber = contact.number
+                showDialpad = true
+            },
+            onAddToFavorites = {
+                app.callLogRepository.addFavorite(
+                    FavoriteContact(name = contact.name, number = contact.number)
+                )
+            },
+            onDismiss = { selectedContactForCard = null }
         )
     }
 
@@ -961,57 +1037,107 @@ private fun RecentsTab(
     hasVisibleSipLogs: Boolean,
     listState: LazyListState,
     filter: RecentsFilter,
+    selectedKeys: Set<String>,
     onFilterChange: (RecentsFilter) -> Unit,
+    onToggleSelect: (String) -> Unit,
+    onSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onDeleteSelected: () -> Unit,
     onCall: (UnifiedCallRecord) -> Unit,
     onAddFavorite: (UnifiedCallRecord) -> Unit,
     onClearSip: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
+    val inSelectionMode = selectedKeys.isNotEmpty()
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        if (inSelectionMode) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onClearSelection) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.cancel),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.recents_selected_count, selectedKeys.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onSelectAll) {
+                        Icon(
+                            Icons.Rounded.SelectAll,
+                            contentDescription = stringResource(R.string.select_all),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                    IconButton(onClick = onDeleteSelected) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        } else {
             Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FilterChip(
-                    selected = filter == RecentsFilter.ALL,
-                    onClick = { onFilterChange(RecentsFilter.ALL) },
-                    label = { Text(stringResource(R.string.filter_all), maxLines = 1) }
-                )
-                FilterChip(
-                    selected = filter == RecentsFilter.SIM,
-                    onClick = { onFilterChange(RecentsFilter.SIM) },
-                    label = { Text(stringResource(R.string.filter_sim), maxLines = 1) }
-                )
-                FilterChip(
-                    selected = filter == RecentsFilter.SIP,
-                    onClick = { onFilterChange(RecentsFilter.SIP) },
-                    label = { Text(stringResource(R.string.filter_sip), maxLines = 1) }
-                )
-            }
-            if (hasVisibleSipLogs) {
-                Spacer(Modifier.width(4.dp))
-                TextButton(
-                    onClick = onClearSip,
-                    contentPadding = PaddingValues(horizontal = 8.dp)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        stringResource(R.string.clear_sip_logs),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        softWrap = false
+                    FilterChip(
+                        selected = filter == RecentsFilter.ALL,
+                        onClick = { onFilterChange(RecentsFilter.ALL) },
+                        label = { Text(stringResource(R.string.filter_all), maxLines = 1) }
                     )
+                    FilterChip(
+                        selected = filter == RecentsFilter.SIM,
+                        onClick = { onFilterChange(RecentsFilter.SIM) },
+                        label = { Text(stringResource(R.string.filter_sim), maxLines = 1) }
+                    )
+                    FilterChip(
+                        selected = filter == RecentsFilter.SIP,
+                        onClick = { onFilterChange(RecentsFilter.SIP) },
+                        label = { Text(stringResource(R.string.filter_sip), maxLines = 1) }
+                    )
+                }
+                if (hasVisibleSipLogs) {
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(
+                        onClick = onClearSip,
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.clear_sip_logs),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }
@@ -1037,6 +1163,9 @@ private fun RecentsTab(
                     RecentRowItem(
                         rec = rec,
                         dateFormat = dateFormat,
+                        isSelected = rec.uniqueKey in selectedKeys,
+                        inSelectionMode = inSelectionMode,
+                        onToggleSelect = { onToggleSelect(rec.uniqueKey) },
                         onCall = onCall,
                         onAddFavorite = onAddFavorite
                     )
@@ -1046,13 +1175,18 @@ private fun RecentsTab(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecentRowItem(
     rec: UnifiedCallRecord,
     dateFormat: SimpleDateFormat,
+    isSelected: Boolean,
+    inSelectionMode: Boolean,
+    onToggleSelect: () -> Unit,
     onCall: (UnifiedCallRecord) -> Unit,
     onAddFavorite: (UnifiedCallRecord) -> Unit
 ) {
+    val view = LocalView.current
     val dirIcon = when (rec.direction) {
         CallDirection.OUTGOING -> Icons.AutoMirrored.Rounded.CallMade
         CallDirection.INCOMING -> Icons.AutoMirrored.Rounded.CallReceived
@@ -1072,7 +1206,19 @@ private fun RecentRowItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCall(rec) }
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                else Color.Transparent
+            )
+            .combinedClickable(
+                onClick = {
+                    if (inSelectionMode) onToggleSelect() else onCall(rec)
+                },
+                onLongClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    onToggleSelect()
+                }
+            )
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1082,22 +1228,31 @@ private fun RecentRowItem(
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(
-                    if (rec.transportType == CallTransportType.CELLULAR) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    when {
+                        isSelected -> MaterialTheme.colorScheme.primary
+                        rec.transportType == CallTransportType.CELLULAR -> MaterialTheme.colorScheme.primaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
                     }
                 )
         ) {
-            Text(
-                text = rec.initialChar,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (rec.transportType == CallTransportType.CELLULAR) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
+            if (isSelected) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
+            } else {
+                Text(
+                    text = rec.initialChar,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (rec.transportType == CallTransportType.CELLULAR) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                )
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -1145,19 +1300,21 @@ private fun RecentRowItem(
                 )
             }
         }
-        IconButton(onClick = { onAddFavorite(rec) }) {
-            Icon(
-                Icons.Rounded.StarBorder,
-                contentDescription = stringResource(R.string.add_to_favorites),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = { onCall(rec) }) {
-            Icon(
-                Icons.Rounded.Call,
-                contentDescription = stringResource(R.string.call),
-                tint = MaterialTheme.colorScheme.primary
-            )
+        if (!inSelectionMode) {
+            IconButton(onClick = { onAddFavorite(rec) }) {
+                Icon(
+                    Icons.Rounded.StarBorder,
+                    contentDescription = stringResource(R.string.add_to_favorites),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = { onCall(rec) }) {
+                Icon(
+                    Icons.Rounded.Call,
+                    contentDescription = stringResource(R.string.call),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
@@ -1168,7 +1325,8 @@ private fun ContactsTab(
     listState: LazyListState,
     hasPermission: Boolean,
     onRequestPermission: () -> Unit,
-    onCall: (DeviceContact) -> Unit
+    onOpenContactCard: (DeviceContact) -> Unit,
+    onQuickCall: (DeviceContact) -> Unit
 ) {
     if (!hasPermission) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1207,7 +1365,11 @@ private fun ContactsTab(
                 key = { it.id },
                 contentType = { "contact" }
             ) { contact ->
-                ContactRowItem(contact = contact, onCall = onCall)
+                ContactRowItem(
+                    contact = contact,
+                    onOpenContactCard = onOpenContactCard,
+                    onQuickCall = onQuickCall
+                )
             }
         }
     }
@@ -1216,12 +1378,13 @@ private fun ContactsTab(
 @Composable
 private fun ContactRowItem(
     contact: DeviceContact,
-    onCall: (DeviceContact) -> Unit
+    onOpenContactCard: (DeviceContact) -> Unit,
+    onQuickCall: (DeviceContact) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCall(contact) }
+            .clickable { onOpenContactCard(contact) }
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1254,7 +1417,7 @@ private fun ContactRowItem(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = { onCall(contact) }) {
+        IconButton(onClick = { onQuickCall(contact) }) {
             Icon(
                 Icons.Rounded.Call,
                 contentDescription = stringResource(R.string.call),

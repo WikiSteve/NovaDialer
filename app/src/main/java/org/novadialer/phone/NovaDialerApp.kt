@@ -1,10 +1,13 @@
 package org.novadialer.phone
 
 import android.app.Application
+import android.os.Handler
+import android.os.Looper
 import org.novadialer.phone.data.SettingsRepository
 import org.novadialer.phone.data.SimRepository
 import org.novadialer.phone.data.SipAccountRepository
 import org.novadialer.phone.data.UnifiedCallLogRepository
+import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.service.NothingGlyphManager
 import org.novadialer.phone.service.UnifiedCallCoordinator
 import org.novadialer.phone.telecom.CellularCallManager
@@ -20,6 +23,8 @@ class NovaDialerApp : Application() {
     lateinit var callLogRepository: UnifiedCallLogRepository
         private set
     lateinit var glyphManager: NothingGlyphManager
+        private set
+    lateinit var tailscaleMonitor: TailscaleMonitor
         private set
     lateinit var callCoordinator: UnifiedCallCoordinator
         private set
@@ -43,6 +48,18 @@ class NovaDialerApp : Application() {
             callLogRepository = callLogRepository,
             glyphManager = glyphManager
         )
+        val mainHandler = Handler(Looper.getMainLooper())
+        tailscaleMonitor = TailscaleMonitor(this) { connected ->
+            mainHandler.post {
+                callCoordinator.onSipLog(
+                    if (connected) "Tailscale VPN connected — refreshing SIP registrations"
+                    else "Tailscale VPN disconnected"
+                )
+                if (sipAccountRepository.getAccounts().any { it.enabled }) {
+                    callCoordinator.refreshSipRegistrations()
+                }
+            }
+        }
         callCoordinator.sipTelecomHelper.registerPhoneAccount()
     }
 

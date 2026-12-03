@@ -519,7 +519,7 @@ fun DialpadSheet(
 
             Spacer(Modifier.height(18.dp))
 
-            // Explicit Call Button showing exact target line
+            // Explicit Call Button showing exact target line with guaranteed Material 3 contrast
             val canPlace = number.isNotBlank() && (hasValidSelectedLine || (isEmergencyNumber && forceEmergencyViaSim))
             val callBtnColor = when {
                 isEmergencyNumber && forceEmergencyViaSim -> Color(0xFFD93025)
@@ -527,7 +527,13 @@ fun DialpadSheet(
                 selectedSip != null -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.surfaceContainerHighest
             }
-            val callBtnTextColor = if (canPlace) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+            val callBtnTextColor = when {
+                !canPlace -> MaterialTheme.colorScheme.onSurfaceVariant
+                isEmergencyNumber && forceEmergencyViaSim -> Color.White
+                selectedSim != null -> Color.White
+                selectedSip != null -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
 
             Button(
                 onClick = {
