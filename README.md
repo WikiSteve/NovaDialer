@@ -9,10 +9,19 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0%20%2B%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Privacy](https://img.shields.io/badge/Telemetry-Zero%20%7C%20No%20GMS-0B57D0)](#privacy--security)
 [![Languages](https://img.shields.io/badge/Languages-19%20Locales%20(incl.%20RTL)-success)](#supported-languages)
+[![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/YOUR_INVITE_CODE)
 
-*One clean Material You dialer for both your cellular SIM cards and your SIP / PBX accounts — with strict fail-closed routing, SRTP / DTLS-SRTP / ZRTP call encryption, SIP video calls (including over embedded Tailscale `tsnet`), SIP MESSAGE texting, Pixel-style in-call UI, OLED Pitch Black theme, and zero telemetry.*
+*A privacy-first Material You dialer that unifies your cellular SIM cards and SIP / PBX accounts in one place — featuring strict fail-closed routing, SRTP / DTLS-SRTP / ZRTP call encryption, SIP video calls (including over embedded Tailscale `tsnet`), SIP MESSAGE texting, Pixel-style in-call UI, true OLED Pitch Black (`#000000`) theme, and zero telemetry.*
 
 </div>
+
+---
+
+## Community & Support
+
+Have questions, feature requests, bug reports, or want to discuss SIP/PBX & Tailscale setups?
+
+- **Discord Server:** [Join NovaDialer Community](https://discord.gg/x9tD3bD7AW) 
 
 ---
 
