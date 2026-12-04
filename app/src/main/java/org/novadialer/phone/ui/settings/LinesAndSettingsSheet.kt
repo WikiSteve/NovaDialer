@@ -30,9 +30,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
@@ -88,12 +91,17 @@ import kotlinx.coroutines.flow.StateFlow
 import org.novadialer.phone.R
 import org.novadialer.phone.data.AppSettings
 import org.novadialer.phone.model.AccountStatus
+import org.novadialer.phone.model.AudioCodecInfo
+import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.CallLineId
+import org.novadialer.phone.model.DialpadCallButtonMode
+import org.novadialer.phone.model.DialpadSkin
 import org.novadialer.phone.model.ListTapBehavior
 import org.novadialer.phone.model.ProviderPreset
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SimLineDescriptor
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.ThemeMode
 import org.novadialer.phone.network.EmbeddedTailscaleState
@@ -127,6 +135,11 @@ fun LinesAndSettingsSheet(
     onReconnectAllSip: () -> Unit,
     onSetForceEmergencyViaSim: (Boolean) -> Unit,
     onSetListTapBehavior: (ListTapBehavior) -> Unit,
+    onSetDialpadCallButtonMode: (DialpadCallButtonMode) -> Unit,
+    onSetDialpadSkin: (DialpadSkin) -> Unit,
+    onSetOpenDialpadOnStart: (Boolean) -> Unit,
+    onLoadAudioCodecs: () -> List<AudioCodecInfo>,
+    onSaveAudioCodecs: (List<AudioCodecPreference>) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
     onSetCustomRingbackEnabled: (Boolean) -> Unit,
@@ -146,6 +159,7 @@ fun LinesAndSettingsSheet(
     var showSipLogs by remember { mutableStateOf(false) }
     var showFaq by remember { mutableStateOf(false) }
     var showEmbeddedTsConfig by remember { mutableStateOf(false) }
+    var audioCodecsForDialog by remember { mutableStateOf<List<AudioCodecInfo>?>(null) }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -540,6 +554,20 @@ fun LinesAndSettingsSheet(
                                             )
                                         }
                                     }
+                                    if (acc.mediaEncryption != SipMediaEncryption.NONE) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primaryContainer
+                                        ) {
+                                            Text(
+                                                text = acc.mediaEncryption.shortLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 Text(
                                     text = "${acc.username}@${acc.domain}:${acc.port} (${acc.transport.label})",
@@ -664,6 +692,47 @@ fun LinesAndSettingsSheet(
                         )
                     }
                 }
+
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.dialpad_button_mode_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.height(4.dp))
+
+                val dialpadModes = listOf(
+                    DialpadCallButtonMode.SELECTED_LINE to R.string.dialpad_mode_single,
+                    DialpadCallButtonMode.SIM_AND_SIP to R.string.dialpad_mode_dual
+                )
+                dialpadModes.forEach { (mode, labelRes) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSetDialpadCallButtonMode(mode) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.dialpadCallButtonMode == mode,
+                            onClick = { onSetDialpadCallButtonMode(mode) }
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+                SettingSwitchRow(
+                    title = stringResource(R.string.open_dialpad_on_start_title),
+                    subtitle = stringResource(R.string.open_dialpad_on_start_subtitle),
+                    checked = settings.openDialpadOnStart,
+                    onCheckedChange = onSetOpenDialpadOnStart
+                )
             }
 
             // ================= APPEARANCE & AUDIO =================
@@ -698,6 +767,35 @@ fun LinesAndSettingsSheet(
                         FilterChip(
                             selected = settings.themeMode == mode,
                             onClick = { onSetThemeMode(mode) },
+                            label = { Text(stringResource(labelRes)) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.dialpad_skin_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val skins = listOf(
+                        DialpadSkin.MATERIAL_PILLS to R.string.dialpad_skin_pills,
+                        DialpadSkin.MINIMAL_FLAT to R.string.dialpad_skin_flat,
+                        DialpadSkin.CLASSIC_CIRCLES to R.string.dialpad_skin_circles,
+                        DialpadSkin.OUTLINE_OLED to R.string.dialpad_skin_outline
+                    )
+                    skins.forEach { (skin, labelRes) ->
+                        FilterChip(
+                            selected = settings.dialpadSkin == skin,
+                            onClick = { onSetDialpadSkin(skin) },
                             label = { Text(stringResource(labelRes)) }
                         )
                     }
@@ -753,6 +851,17 @@ fun LinesAndSettingsSheet(
                             Text(stringResource(R.string.reset))
                         }
                     }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                OutlinedButton(
+                    onClick = { audioCodecsForDialog = onLoadAudioCodecs() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.audio_codecs_title))
                 }
 
                 Spacer(Modifier.height(6.dp))
@@ -997,6 +1106,18 @@ fun LinesAndSettingsSheet(
         )
     }
 
+    // SIP Audio Codecs Dialog
+    audioCodecsForDialog?.let { initialCodecs ->
+        AudioCodecsDialog(
+            initialCodecs = initialCodecs,
+            onSave = { updated ->
+                onSaveAudioCodecs(updated.map { AudioCodecPreference(it.key, it.enabled || it.isMandatoryFallback) })
+                audioCodecsForDialog = null
+            },
+            onDismiss = { audioCodecsForDialog = null }
+        )
+    }
+
     // FAQ & Privacy Dialog
     if (showFaq) {
         AlertDialog(
@@ -1117,6 +1238,8 @@ private fun SipAccountEditorDialog(
     var authUsername by remember { mutableStateOf(existing?.authUsername ?: "") }
     var outboundProxy by remember { mutableStateOf(existing?.outboundProxy ?: "") }
     var useEmbeddedTailscale by remember { mutableStateOf(existing?.useEmbeddedTailscale ?: false) }
+    var mediaEncryption by remember { mutableStateOf(existing?.mediaEncryption ?: SipMediaEncryption.NONE) }
+    var mediaEncryptionMandatory by remember { mutableStateOf(existing?.mediaEncryptionMandatory ?: false) }
     var showPassword by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -1225,6 +1348,33 @@ private fun SipAccountEditorDialog(
                     }
                 }
 
+                Text(stringResource(R.string.media_encryption_label), style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SipMediaEncryption.entries.forEach { enc ->
+                        FilterChip(
+                            selected = mediaEncryption == enc,
+                            onClick = {
+                                mediaEncryption = enc
+                                if (enc == SipMediaEncryption.NONE) {
+                                    mediaEncryptionMandatory = false
+                                }
+                            },
+                            label = { Text(stringResource(enc.labelRes)) }
+                        )
+                    }
+                }
+                if (mediaEncryption != SipMediaEncryption.NONE) {
+                    SettingSwitchRow(
+                        title = stringResource(R.string.media_encryption_mandatory_title),
+                        subtitle = stringResource(R.string.media_encryption_mandatory_subtitle),
+                        checked = mediaEncryptionMandatory,
+                        onCheckedChange = { mediaEncryptionMandatory = it }
+                    )
+                }
+
                 OutlinedTextField(
                     value = authUsername,
                     onValueChange = { authUsername = it },
@@ -1268,10 +1418,140 @@ private fun SipAccountEditorDialog(
                         outboundProxy = outboundProxy.trim(),
                         transport = transport,
                         preset = preset,
-                        useEmbeddedTailscale = useEmbeddedTailscale
+                        useEmbeddedTailscale = useEmbeddedTailscale,
+                        mediaEncryption = mediaEncryption,
+                        mediaEncryptionMandatory = mediaEncryptionMandatory && mediaEncryption != SipMediaEncryption.NONE
                     )
                     onSave(acc)
                 }
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun AudioCodecsDialog(
+    initialCodecs: List<AudioCodecInfo>,
+    onSave: (List<AudioCodecInfo>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var codecs by remember(initialCodecs) { mutableStateOf(initialCodecs) }
+    val enabledCount = codecs.count { it.enabled }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.audio_codecs_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.audio_codecs_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                if (codecs.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.audio_codecs_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    codecs.forEachIndexed { index, codec ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = codec.displayTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = codec.displaySubtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (index > 0) {
+                                            val next = codecs.toMutableList()
+                                            val item = next.removeAt(index)
+                                            next.add(index - 1, item)
+                                            codecs = next
+                                        }
+                                    },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ArrowUpward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        if (index < codecs.lastIndex) {
+                                            val next = codecs.toMutableList()
+                                            val item = next.removeAt(index)
+                                            next.add(index + 1, item)
+                                            codecs = next
+                                        }
+                                    },
+                                    enabled = index < codecs.lastIndex,
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ArrowDownward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Switch(
+                                    checked = if (codec.isMandatoryFallback) true else codec.enabled,
+                                    enabled = !codec.isMandatoryFallback,
+                                    onCheckedChange = { checked ->
+                                        if (codec.isMandatoryFallback) return@Switch
+                                        if (!checked && enabledCount <= 1) return@Switch
+                                        codecs = codecs.toMutableList().also { list ->
+                                            list[index] = codec.copy(enabled = checked)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(codecs) },
+                enabled = codecs.isNotEmpty()
             ) {
                 Text(stringResource(R.string.save))
             }

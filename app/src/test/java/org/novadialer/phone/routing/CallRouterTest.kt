@@ -127,7 +127,7 @@ class CallRouterTest {
         assertTrue(result is RouteResult.Proceed)
         val sipDecision = (result as RouteResult.Proceed).decision as RouteDecision.PlaceSipCall
         assertEquals(sip1Id.accountId, sipDecision.accountId)
-        assertEquals("112", sipDecision.target)
+        assertEquals("sip:112@192.168.1.10", sipDecision.target)
         assertTrue("MUST bypass Telecom so Android cannot hijack 112 to cellular!", sipDecision.bypassTelecomForEmergency)
     }
 
@@ -260,8 +260,99 @@ class CallRouterTest {
         )
         val sip = (result as RouteResult.Proceed).decision as RouteDecision.PlaceSipCall
         assertEquals(sip1Id.accountId, sip.accountId)
-        assertEquals("200", sip.target)
+        assertEquals("sip:200@192.168.1.10", sip.target)
         assertFalse(sip.bypassTelecomForEmergency)
+    }
+
+    @Test
+    fun sipLine_bareName_expandsToAccountDomain() {
+        val result = CallRouter.route(
+            rawNumber = "doug",
+            requestedLine = sip1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        val sip = (result as RouteResult.Proceed).decision as RouteDecision.PlaceSipCall
+        assertEquals("sip:doug@192.168.1.10", sip.target)
+    }
+
+    @Test
+    fun sipLine_remoteDomainUri_isPreserved() {
+        val result = CallRouter.route(
+            rawNumber = "alice@acme.com",
+            requestedLine = sip1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        val sip = (result as RouteResult.Proceed).decision as RouteDecision.PlaceSipCall
+        assertEquals("sip:alice@acme.com", sip.target)
+    }
+
+    @Test
+    fun sipLine_sipsUri_isPreserved() {
+        val result = CallRouter.route(
+            rawNumber = "sips:alice@acme.com",
+            requestedLine = sip1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        val sip = (result as RouteResult.Proceed).decision as RouteDecision.PlaceSipCall
+        assertEquals("sips:alice@acme.com", sip.target)
+    }
+
+    @Test
+    fun sipLine_invalidUri_isRejected() {
+        val result = CallRouter.route(
+            rawNumber = "alice@acme.com extra",
+            requestedLine = sip1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        assertTrue(result is RouteResult.Rejected)
+        assertTrue((result as RouteResult.Rejected).error is RouteError.InvalidSipTarget)
+    }
+
+    @Test
+    fun sipLine_featureCode_isKeptAsLegacyDialString() {
+        val result = CallRouter.route(
+            rawNumber = "*101#",
+            requestedLine = sip1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        val sip = (result as RouteResult.Proceed).decision as RouteDecision.PlaceSipCall
+        assertEquals("sip:*101#@192.168.1.10", sip.target)
+    }
+
+    @Test
+    fun simLine_bareLetters_areRejectedInsteadOfDialingEmptyNumber() {
+        val result = CallRouter.route(
+            rawNumber = "doug",
+            requestedLine = sim1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        assertTrue(result is RouteResult.Rejected)
+        assertTrue((result as RouteResult.Rejected).error is RouteError.InvalidNumberForSim)
+    }
+
+    @Test
+    fun simLine_vanityNumber_isRejectedInsteadOfSilentlyTruncated() {
+        val result = CallRouter.route(
+            rawNumber = "1-800-FLOWERS",
+            requestedLine = sim1Id,
+            lines = fullLines,
+            policy = RoutingPolicy(),
+            emergencyDetector = emergencyDetector
+        )
+        assertTrue(result is RouteResult.Rejected)
+        assertTrue((result as RouteResult.Rejected).error is RouteError.InvalidNumberForSim)
     }
 
     @Test

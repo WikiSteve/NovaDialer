@@ -6,28 +6,70 @@ import android.os.Looper
 import org.linphone.core.Account
 import org.linphone.core.AudioDevice
 import org.linphone.core.Call
+import org.linphone.core.ChatMessage
+import org.linphone.core.ChatMessageListenerStub
+import org.linphone.core.ChatRoom
 import org.linphone.core.Core
 import org.linphone.core.CoreListenerStub
 import org.linphone.core.Factory
+import org.linphone.core.MediaDirection
+import org.linphone.core.MediaEncryption
+import org.linphone.core.PayloadType
 import org.linphone.core.Reason
 import org.novadialer.phone.model.AccountStatus
+import org.novadialer.phone.model.AudioCodecInfo
+import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
+import org.novadialer.phone.model.VoipMessageStatus
 import org.novadialer.phone.network.TailscaleMonitor
+import org.novadialer.phone.routing.SipTarget
 import java.util.UUID
 import org.linphone.core.RegistrationState as LinRegState
 
 interface VoipEngineListener {
     fun onRegistrationChanged(status: AccountStatus)
-    fun onIncomingCall(callKey: String, accountId: String, number: String, name: String)
+    fun onIncomingCall(
+        callKey: String,
+        accountId: String,
+        number: String,
+        name: String,
+        hasVideoOffer: Boolean = false
+    )
     fun onCallRinging(callKey: String, earlyMedia: Boolean)
     fun onCallConnected(callKey: String, codecName: String)
     fun onCallEnded(callKey: String, reason: String)
     fun onRemoteHoldChanged(callKey: String, onHold: Boolean)
+    fun onCallEncryptionChanged(
+        callKey: String,
+        encryption: SipMediaEncryption,
+        verified: Boolean,
+        sasToken: String
+    ) = Unit
+    fun onCallVideoStateChanged(
+        callKey: String,
+        localVideoEnabled: Boolean,
+        remoteVideoEnabled: Boolean,
+        incomingVideoOffer: Boolean,
+        canSwitchCamera: Boolean
+    ) = Unit
     fun onAudioDevicesChanged()
     fun onSipLog(line: String)
+    fun onSipMessageReceived(
+        accountId: String,
+        fromAddress: String,
+        fromName: String,
+        body: String,
+        messageId: String
+    ) = Unit
+    fun onSipMessageStateChanged(
+        messageId: String,
+        status: VoipMessageStatus,
+        errorDetail: String
+    ) = Unit
 }
 
 /**
@@ -38,7 +80,8 @@ interface VoipEngineListener {
 class LinphoneEngine(
     context: Context,
     private val listener: VoipEngineListener,
-    private val embeddedTailscaleRelayProvider: (SipAccount) -> Int? = { null }
+    private val embeddedTailscaleRelayProvider: (SipAccount) -> Int? = { null },
+    private val onTransportRecovery: (SipAccount) -> Unit = {}
 ) {
 
     private val factory: Factory = Factory.instance()
@@ -48,6 +91,8 @@ class LinphoneEngine(
     private val accounts = HashMap<String, Account>()
     private val accountMeta = HashMap<String, SipAccount>()
     private val signatures = HashMap<String, String>()
+    private val recoveryRunnables = HashMap<String, Runnable>()
+    private val consecutive503Failures = HashMap<String, Int>()
 
     private val calls = HashMap<String, Call>()
     private val connectedKeys = HashSet<String>()
@@ -73,6 +118,16 @@ class LinphoneEngine(
             handleCallState(call, state, message)
         }
 
+        override fun onCallEncryptionChanged(
+            core: Core,
+            call: Call,
+            mediaEncryptionEnabled: Boolean,
+            authenticationToken: String?
+        ) {
+            val key = keyOf(call) ?: return
+            emitEncryptionState(key, call, authenticationToken)
+        }
+
         override fun onAudioDevicesListUpdated(core: Core) {
             listener.onAudioDevicesChanged()
         }
@@ -80,21 +135,38 @@ class LinphoneEngine(
         override fun onAudioDeviceChanged(core: Core, audioDevice: AudioDevice) {
             listener.onAudioDevicesChanged()
         }
+
+        override fun onMessageReceived(core: Core, chatRoom: ChatRoom, message: ChatMessage) {
+            handleIncomingSipMessage(chatRoom, message)
+        }
     }
 
     init {
         factory.setDebugMode(false, "NovaDialer")
+        val nativeLibDir = context.applicationContext.applicationInfo?.nativeLibraryDir
+        if (!nativeLibDir.isNullOrBlank()) {
+            runCatching { factory.mspluginsDir = nativeLibDir }
+        }
         core = factory.createCore(null, null, context.applicationContext)
         core.setUserAgent("NovaDialer", "1.0")
         core.setIpv6Enabled(false)
-        core.setVideoCaptureEnabled(false)
-        core.setVideoDisplayEnabled(false)
+        core.setVideoCaptureEnabled(true)
+        core.setVideoDisplayEnabled(true)
+        core.videoActivationPolicy?.let { policy ->
+            policy.automaticallyInitiate = false
+            policy.automaticallyAccept = false
+            core.videoActivationPolicy = policy
+        }
+        selectPreferredFrontCamera()
         core.setKeepAliveEnabled(true)
         core.setNativeRingingEnabled(false)
         core.setPushNotificationEnabled(false)
+        core.setRegisterOnlyWhenNetworkIsUp(false)
+        core.setSipTransportTimeout(10000)
         core.config.setBool("sip", "use_rport", true)
         core.config.setBool("sip", "guess_hostname", true)
         core.config.setInt("sip", "keepalive_period", 15000)
+        core.config.setInt("sip", "reg_retry_interval", 15000)
         core.config.setBool("audio", "android_disable_audio_focus_requests", false)
 
         core.transports?.let { transports ->
@@ -106,7 +178,199 @@ class LinphoneEngine(
 
         core.addListener(coreListener)
         core.start()
-        log("Linphone core started")
+        val videoTypes = runCatching { core.videoPayloadTypes }.getOrDefault(emptyArray())
+        if (videoTypes.isNotEmpty() && videoTypes.none { it.enabled() }) {
+            (videoTypes.firstOrNull { it.mimeType.equals("VP8", ignoreCase = true) } ?: videoTypes.first())
+                .enable(true)
+        }
+        val loadedCodecs = getAudioCodecs().joinToString(", ") { "${it.mimeType}/${it.clockRate}" }
+        val loadedVideo = videoTypes.filter { it.enabled() }.joinToString(", ") { it.mimeType }
+        log("Linphone core started (audio: $loadedCodecs | video: $loadedVideo)")
+    }
+
+    // ---------------------------------------------------------------- Audio Codecs
+
+    /**
+     * Returns all speech audio codecs exposed by liblinphone in their current SDP priority order
+     * (excluding DTMF/comfort-noise utility payloads such as telephone-event and CN).
+     */
+    fun getAudioCodecs(): List<AudioCodecInfo> {
+        return core.audioPayloadTypes
+            .filter { !isUtilityPayload(it) }
+            .map { pt ->
+                AudioCodecInfo(
+                    key = AudioCodecInfo.keyOf(pt.mimeType, pt.clockRate, pt.channels),
+                    mimeType = pt.mimeType,
+                    clockRate = pt.clockRate,
+                    channels = pt.channels,
+                    enabled = pt.enabled(),
+                    description = pt.description.orEmpty()
+                )
+            }
+    }
+
+    /**
+     * Applies user-configured codec priority order and enabled flags to liblinphone.
+     * Utility payloads (telephone-event / CN) remain untouched so DTMF always works.
+     */
+    fun applyAudioCodecPreferences(preferences: List<AudioCodecPreference>) {
+        if (preferences.isEmpty()) return
+        val allTypes = core.audioPayloadTypes
+        if (allTypes.isEmpty()) return
+
+        val prefMap = preferences.associateBy { it.key.uppercase() }
+        val orderMap = preferences.withIndex().associate { it.value.key.uppercase() to it.index }
+
+        val speech = mutableListOf<PayloadType>()
+        val utility = mutableListOf<PayloadType>()
+
+        for (pt in allTypes) {
+            if (isUtilityPayload(pt)) {
+                utility.add(pt)
+            } else {
+                val isMandatory = pt.mimeType.equals("PCMU", ignoreCase = true) ||
+                    pt.mimeType.equals("PCMA", ignoreCase = true)
+                val key = AudioCodecInfo.keyOf(pt.mimeType, pt.clockRate, pt.channels)
+                if (isMandatory) {
+                    pt.enable(true)
+                } else {
+                    prefMap[key]?.let { pref ->
+                        pt.enable(pref.enabled)
+                    }
+                }
+                speech.add(pt)
+            }
+        }
+
+        val sortedSpeech = speech.sortedBy { pt ->
+            val key = AudioCodecInfo.keyOf(pt.mimeType, pt.clockRate, pt.channels)
+            orderMap[key] ?: Int.MAX_VALUE
+        }
+        // Keep at least one speech codec enabled as safety guard
+        if (sortedSpeech.none { it.enabled() } && sortedSpeech.isNotEmpty()) {
+            sortedSpeech.first().enable(true)
+        }
+
+        core.setAudioPayloadTypes((sortedSpeech + utility).toTypedArray())
+        val activeNames = sortedSpeech.filter { it.enabled() }.joinToString(", ") {
+            "${it.mimeType}/${it.clockRate}"
+        }
+        log("Audio codecs applied: $activeNames")
+    }
+
+    private fun isUtilityPayload(pt: PayloadType): Boolean {
+        val m = pt.mimeType.lowercase()
+        return m == "telephone-event" || m == "cn" || m == "red" || m == "t140"
+    }
+
+    // ---------------------------------------------------------------- SIP MESSAGE (Asterisk / VoIP SMS)
+
+    /**
+     * Sends an RFC 3428 SIP MESSAGE (SIP SIMPLE) via the requested SIP account.
+     * Strictly fail-closed: requires the exact account to be loaded and registered.
+     * Compatible with Asterisk res_pjsip_messaging / MessageSend() and SIP-based VoIP SMS gateways.
+     * Returns the message ID if dispatched, or null on failure.
+     */
+    fun sendSipMessage(accountId: String, target: String, body: String): String? {
+        val meta = accountMeta[accountId]
+        val linAccount = accounts[accountId]
+        if (meta == null || linAccount == null) {
+            log("SIP MESSAGE blocked: account $accountId not loaded")
+            return null
+        }
+        if (linAccount.state != LinRegState.Ok) {
+            log("[${meta.effectiveLabel}] SIP MESSAGE blocked: account not registered (${linAccount.state.name})")
+            return null
+        }
+        val cleanBody = body.trim()
+        if (cleanBody.isEmpty()) return null
+
+        val peerUri = targetUriOf(target, meta.domain.trim()) ?: return null
+        val peerAddr = factory.createAddress(peerUri) ?: return null
+        val localAddr = linAccount.params.identityAddress ?: return null
+
+        val params = core.createDefaultChatRoomParams().apply {
+            backend = ChatRoom.Backend.Basic
+            isGroupEnabled = false
+            isEncryptionEnabled = false
+        }
+        val room = core.searchChatRoom(params, localAddr, peerAddr, emptyArray())
+            ?: core.createChatRoom(params, localAddr, peerAddr)
+            ?: return null
+
+        val msg = room.createMessageFromUtf8(cleanBody)
+        val trackedId = msg.messageId.orEmpty().ifBlank { UUID.randomUUID().toString() }
+        val msgListener = object : ChatMessageListenerStub() {
+            override fun onMsgStateChanged(message: ChatMessage, state: ChatMessage.State) {
+                when (state) {
+                    ChatMessage.State.InProgress,
+                    ChatMessage.State.PendingDelivery -> {
+                        listener.onSipMessageStateChanged(trackedId, VoipMessageStatus.SENDING, "")
+                    }
+                    ChatMessage.State.Delivered,
+                    ChatMessage.State.DeliveredToUser,
+                    ChatMessage.State.Displayed -> {
+                        log("[${meta.effectiveLabel}] SIP MESSAGE delivered ($trackedId)")
+                        listener.onSipMessageStateChanged(trackedId, VoipMessageStatus.DELIVERED, "")
+                        runCatching { message.removeListener(this) }
+                    }
+                    ChatMessage.State.NotDelivered -> {
+                        val err = message.errorInfo
+                        val code = err?.protocolCode ?: 0
+                        val phrase = err?.phrase.orEmpty()
+                        val detail = buildString {
+                            if (code > 0) append("SIP $code ")
+                            append(phrase.ifBlank { "Delivery failed" })
+                        }.trim()
+                        log("[${meta.effectiveLabel}] SIP MESSAGE failed: $detail")
+                        listener.onSipMessageStateChanged(trackedId, VoipMessageStatus.FAILED, detail)
+                        runCatching { message.removeListener(this) }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        msg.addListener(msgListener)
+        msg.send()
+        log("[${meta.effectiveLabel}] -> SIP MESSAGE to $peerUri")
+        return trackedId
+    }
+
+    private fun handleIncomingSipMessage(chatRoom: ChatRoom, message: ChatMessage) {
+        if (message.isOutgoing) return
+        val text = runCatching { message.utf8Text }.getOrNull().orEmpty()
+            .ifBlank { runCatching { message.textContent }.getOrNull().orEmpty() }
+        if (text.isBlank()) return
+
+        val from = message.fromAddress ?: chatRoom.peerAddress
+        val fromUser = from?.username.orEmpty()
+        val fromDomain = from?.domain.orEmpty()
+        val fromAddr = when {
+            fromUser.isNotBlank() && fromDomain.isNotBlank() -> "$fromUser@$fromDomain"
+            fromUser.isNotBlank() -> fromUser
+            else -> from?.asStringUriOnly().orEmpty()
+        }
+        val fromName = from?.displayName.orEmpty().ifBlank { fromUser.ifBlank { fromAddr } }
+
+        val local = message.toAddress ?: chatRoom.localAddress
+        val localUser = local?.username
+        val localDomain = local?.domain
+        val accountId = accountMeta.entries.firstOrNull {
+            it.value.cleanUser == localUser && it.value.domain.trim().equals(localDomain, ignoreCase = true)
+        }?.key
+            ?: accountMeta.entries.firstOrNull { it.value.cleanUser == localUser }?.key
+            ?: accountMeta.keys.firstOrNull()
+            ?: ""
+
+        val msgId = message.messageId.orEmpty().ifBlank { UUID.randomUUID().toString() }
+        log("<- SIP MESSAGE from $fromAddr")
+        listener.onSipMessageReceived(
+            accountId = accountId,
+            fromAddress = fromAddr,
+            fromName = fromName,
+            body = text,
+            messageId = msgId
+        )
     }
 
     // ---------------------------------------------------------------- Accounts
@@ -117,7 +381,9 @@ class LinphoneEngine(
         (accounts.keys - wanted.keys).toList().forEach { removeAccount(it) }
 
         wanted.values.forEach { acc ->
-            val relayPort = if (acc.useEmbeddedTailscale) embeddedTailscaleRelayProvider(acc) else null
+            val useTsnet = acc.useEmbeddedTailscale ||
+                (TailscaleMonitor.isTailscaleAddress(acc.domain) && embeddedTailscaleRelayProvider(acc) != null)
+            val relayPort = if (useTsnet) embeddedTailscaleRelayProvider(acc) else null
             if (acc.useEmbeddedTailscale && (relayPort == null || relayPort <= 0)) {
                 removeAccount(acc.id)
                 listener.onRegistrationChanged(
@@ -138,7 +404,42 @@ class LinphoneEngine(
 
     fun refreshRegistrations() {
         log("Refreshing SIP registrations")
+        if (core.isInBackground) {
+            runCatching { core.enterForeground() }
+        }
+        if (!core.isNetworkReachable) {
+            runCatching { core.isNetworkReachable = true }
+        }
         core.refreshRegisters()
+    }
+
+    /**
+     * Called when the app returns to foreground. Wakes liblinphone out of background throttle
+     * and recovers any accounts stuck in 503/Failed state without tearing down healthy ones.
+     */
+    fun onAppForeground() {
+        if (core.isInBackground) {
+            runCatching { core.enterForeground() }
+        }
+        if (!core.isNetworkReachable) {
+            runCatching { core.isNetworkReachable = true }
+        }
+        val failedIds = accounts.entries
+            .filter { (_, acc) -> acc.state == LinRegState.Failed || acc.state == LinRegState.Cleared }
+            .map { it.key }
+        if (failedIds.isNotEmpty()) {
+            log("App resumed — recovering ${failedIds.size} failed SIP account(s)")
+            failedIds.forEach { id ->
+                consecutive503Failures.remove(id)
+                cancelRecovery(id)
+                accountMeta[id]?.let { meta ->
+                    if (meta.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(meta.domain)) {
+                        onTransportRecovery(meta)
+                    }
+                }
+            }
+            core.refreshRegisters()
+        }
     }
 
     fun removeAll() {
@@ -149,7 +450,11 @@ class LinphoneEngine(
         val domain = acc.domain.trim()
         val user = acc.cleanUser
         val serverUri = if (embeddedRelayPort != null && embeddedRelayPort > 0) {
-            val relayTransport = if (acc.transport == SipTransport.TCP) "tcp" else "udp"
+            val relayTransport = when (acc.transport) {
+                SipTransport.TCP -> "tcp"
+                SipTransport.TLS -> "tls"
+                SipTransport.UDP -> "udp"
+            }
             "sip:127.0.0.1:$embeddedRelayPort;transport=$relayTransport"
         } else {
             serverUriOf(acc)
@@ -197,6 +502,9 @@ class LinphoneEngine(
         accounts[acc.id] = linAccount
         accountMeta[acc.id] = acc
         signatures[acc.id] = sig
+        if (accounts.size == 1) {
+            applyCoreEncryption(acc)
+        }
 
         if (embeddedRelayPort != null && embeddedRelayPort > 0) {
             log("[${acc.effectiveLabel}] REGISTER via tsnet ($serverUri -> $domain:${acc.port})")
@@ -207,11 +515,44 @@ class LinphoneEngine(
     }
 
     private fun removeAccount(id: String) {
+        cancelRecovery(id)
+        consecutive503Failures.remove(id)
         val linAccount = accounts.remove(id) ?: return
         accountMeta.remove(id)
         signatures.remove(id)
         runCatching { core.removeAccount(linAccount) }
         listener.onRegistrationChanged(AccountStatus(id, RegistrationState.UNREGISTERED))
+    }
+
+    private fun cancelRecovery(id: String) {
+        recoveryRunnables.remove(id)?.let { mainHandler.removeCallbacks(it) }
+    }
+
+    private fun scheduleTransientRecovery(id: String, code: Int) {
+        val meta = accountMeta[id] ?: return
+        // Never double-schedule or burn through attempts when liblinphone emits multiple Failed callbacks in one burst
+        if (recoveryRunnables.containsKey(id)) return
+
+        val attempt = (consecutive503Failures[id] ?: 0) + 1
+        consecutive503Failures[id] = attempt
+        if (attempt > MAX_AUTO_RECOVERY_ATTEMPTS) return
+
+        val delayMs = RECOVERY_BACKOFF_MS[(attempt - 1).coerceAtMost(RECOVERY_BACKOFF_MS.lastIndex)]
+        log("[${meta.effectiveLabel}] auto-recovering from SIP $code in ${delayMs / 1000}s (attempt $attempt/$MAX_AUTO_RECOVERY_ATTEMPTS)")
+
+        val task = Runnable {
+            recoveryRunnables.remove(id)
+            val currentMeta = accountMeta[id] ?: return@Runnable
+            val currentAcc = accounts[id] ?: return@Runnable
+            if (currentAcc.state == LinRegState.Ok) return@Runnable
+
+            if (core.isInBackground) runCatching { core.enterForeground() }
+            if (!core.isNetworkReachable) runCatching { core.isNetworkReachable = true }
+            onTransportRecovery(currentMeta)
+            runCatching { currentAcc.refreshRegister() }
+        }
+        recoveryRunnables[id] = task
+        mainHandler.postDelayed(task, delayMs)
     }
 
     private fun handleRegistration(account: Account, state: LinRegState, message: String) {
@@ -225,6 +566,8 @@ class LinphoneEngine(
         var detail = ""
         when {
             state == LinRegState.Ok -> {
+                cancelRecovery(id)
+                consecutive503Failures.remove(id)
                 mapped = RegistrationState.REGISTERED
                 detail = "OK"
             }
@@ -236,6 +579,12 @@ class LinphoneEngine(
                     if (code > 0) append("SIP $code ")
                     append(phrase.ifBlank { message }.ifBlank { "Registration failed" })
                 }.trim()
+                val text = "$phrase $message".lowercase()
+                val isRecoverable = code == 503 || code == 408 || code == 0 ||
+                    text.contains("io error") || text.contains("unavailable") || text.contains("timeout")
+                if (isRecoverable) {
+                    scheduleTransientRecovery(id, code)
+                }
             }
             else -> mapped = RegistrationState.UNREGISTERED
         }
@@ -247,26 +596,29 @@ class LinphoneEngine(
     // ---------------------------------------------------------------- Calls
 
     /** Strictly requires the exact requested accountId to exist in Linphone Core. Never falls back. */
-    fun makeCall(accountId: String, target: String): String? {
+    fun makeCall(accountId: String, target: String, withVideo: Boolean = false): String? {
         val meta = accountMeta[accountId]
         val linAccount = accounts[accountId]
         if (meta == null || linAccount == null) {
             log("Call blocked: SIP account $accountId not registered/loaded in engine")
             return null
         }
-        val uri = targetUriOf(target, meta.domain.trim())
+        val uri = targetUriOf(target, meta.domain.trim()) ?: return null
         val address = factory.createAddress(uri)
         if (address == null) {
             log("Call failed: invalid address $uri")
             return null
         }
+        applyCoreEncryption(meta)
         val params = core.createCallParams(null)
         if (params == null) {
             log("Call failed: cannot create call params")
             return null
         }
         params.setAccount(linAccount)
-        params.setVideoEnabled(false)
+        params.mediaEncryption = toLinphoneEncryption(meta.mediaEncryption)
+        params.isVideoEnabled = withVideo
+        params.videoDirection = if (withVideo) MediaDirection.SendRecv else MediaDirection.Inactive
 
         val call = core.inviteAddressWithParams(address, params)
         if (call == null) {
@@ -275,7 +627,9 @@ class LinphoneEngine(
         }
         val key = UUID.randomUUID().toString()
         calls[key] = call
-        log("[${meta.effectiveLabel}] INVITE $uri")
+        val modeTag = if (withVideo) "VIDEO " else ""
+        val encTag = if (meta.mediaEncryption != SipMediaEncryption.NONE) " [${meta.mediaEncryption.shortLabel}]" else ""
+        log("[${meta.effectiveLabel}] ${modeTag}INVITE $uri$encTag")
 
         val st = call.state
         if (st == Call.State.Error || st == Call.State.End || st == Call.State.Released) {
@@ -284,7 +638,7 @@ class LinphoneEngine(
         return key
     }
 
-    fun answer(key: String) {
+    fun answer(key: String, withVideo: Boolean = false) {
         val call = calls[key] ?: run {
             log("Answer failed: call $key not found")
             return
@@ -295,11 +649,19 @@ class LinphoneEngine(
             return
         }
         runCatching {
+            val accId = accountIdForIncoming(call)
+            accountMeta[accId]?.let { applyCoreEncryption(it) }
             val params = core.createCallParams(call)
             if (params != null) {
-                params.setAudioEnabled(true)
-                params.setVideoEnabled(false)
-                log("Accepting SIP call (state=${st.name})")
+                params.isAudioEnabled = true
+                params.isVideoEnabled = withVideo
+                params.videoDirection = if (withVideo) MediaDirection.SendRecv else MediaDirection.Inactive
+                accountMeta[accId]?.let { meta ->
+                    if (meta.mediaEncryption != SipMediaEncryption.NONE) {
+                        params.mediaEncryption = toLinphoneEncryption(meta.mediaEncryption)
+                    }
+                }
+                log("Accepting SIP call (state=${st.name}, video=$withVideo)")
                 call.acceptWithParams(params)
             } else {
                 call.accept()
@@ -307,6 +669,143 @@ class LinphoneEngine(
         }.onFailure { err ->
             log("Answer error: ${err.javaClass.simpleName}: ${err.message}")
         }
+    }
+
+    // ---------------------------------------------------------------- Video & Encryption Controls
+
+    fun setVideoWindows(remoteView: Any?, previewView: Any?) {
+        runCatching {
+            core.nativeVideoWindowId = remoteView
+            core.nativePreviewWindowId = previewView
+        }
+    }
+
+    fun setVideoEnabled(key: String, enabled: Boolean) {
+        val call = calls[key] ?: return
+        runCatching {
+            val params = core.createCallParams(call) ?: return
+            val remoteHasVideo = call.remoteParams?.isVideoEnabled == true
+            params.isVideoEnabled = enabled || remoteHasVideo
+            params.videoDirection = when {
+                enabled -> MediaDirection.SendRecv
+                remoteHasVideo -> MediaDirection.RecvOnly
+                else -> MediaDirection.Inactive
+            }
+            call.isCameraEnabled = enabled
+            call.update(params)
+            log("Video ${if (enabled) "enabled" else "disabled"} (re-INVITE)")
+            emitVideoState(key, call, incomingVideoOffer = false)
+        }.onFailure { err ->
+            log("Video toggle error: ${err.javaClass.simpleName}: ${err.message}")
+        }
+    }
+
+    fun respondToRemoteVideoUpgrade(key: String, accept: Boolean) {
+        val call = calls[key] ?: return
+        runCatching {
+            val params = core.createCallParams(call) ?: return
+            params.isVideoEnabled = accept
+            params.videoDirection = if (accept) MediaDirection.SendRecv else MediaDirection.Inactive
+            call.isCameraEnabled = accept
+            call.acceptUpdate(params)
+            log("Remote video upgrade ${if (accept) "accepted" else "declined"}")
+            emitVideoState(key, call, incomingVideoOffer = false)
+        }.onFailure { err ->
+            log("Video upgrade response error: ${err.javaClass.simpleName}: ${err.message}")
+        }
+    }
+
+    fun switchCamera(): Boolean {
+        val cameras = realCameraDevices()
+        if (cameras.size < 2) return false
+        val current = core.videoDevice
+        val idx = cameras.indexOf(current)
+        val next = cameras[(idx + 1) % cameras.size]
+        return runCatching {
+            core.videoDevice = next
+            log("Camera switched -> $next")
+            true
+        }.getOrDefault(false)
+    }
+
+    fun canSwitchCamera(): Boolean = realCameraDevices().size >= 2
+
+    fun verifyZrtpSas(key: String, verified: Boolean) {
+        val call = calls[key] ?: return
+        runCatching {
+            call.authenticationTokenVerified = verified
+            log("ZRTP SAS ${if (verified) "verified" else "rejected"}")
+            emitEncryptionState(key, call, call.authenticationToken)
+        }
+    }
+
+    private fun realCameraDevices(): List<String> =
+        runCatching { core.videoDevicesList.toList() }
+            .getOrDefault(emptyList())
+            .filter { !it.contains("StaticImage", ignoreCase = true) }
+
+    private fun selectPreferredFrontCamera() {
+        val cameras = realCameraDevices()
+        val front = cameras.firstOrNull {
+            it.contains("front", ignoreCase = true) || it.contains("facing=1", ignoreCase = true)
+        } ?: cameras.firstOrNull()
+        if (front != null) {
+            runCatching { core.videoDevice = front }
+        }
+    }
+
+    private fun applyCoreEncryption(acc: SipAccount) {
+        runCatching {
+            core.mediaEncryption = toLinphoneEncryption(acc.mediaEncryption)
+            core.isMediaEncryptionMandatory =
+                acc.mediaEncryption != SipMediaEncryption.NONE && acc.mediaEncryptionMandatory
+        }
+    }
+
+    private fun toLinphoneEncryption(enc: SipMediaEncryption): MediaEncryption = when (enc) {
+        SipMediaEncryption.NONE -> MediaEncryption.None
+        SipMediaEncryption.SRTP -> MediaEncryption.SRTP
+        SipMediaEncryption.DTLS -> MediaEncryption.DTLS
+        SipMediaEncryption.ZRTP -> MediaEncryption.ZRTP
+    }
+
+    private fun fromLinphoneEncryption(enc: MediaEncryption?): SipMediaEncryption = when (enc) {
+        MediaEncryption.SRTP -> SipMediaEncryption.SRTP
+        MediaEncryption.DTLS -> SipMediaEncryption.DTLS
+        MediaEncryption.ZRTP -> SipMediaEncryption.ZRTP
+        else -> SipMediaEncryption.NONE
+    }
+
+    private fun emitEncryptionState(key: String, call: Call, tokenOverride: String? = null) {
+        val enc = fromLinphoneEncryption(call.currentParams?.mediaEncryption)
+        val sas = (tokenOverride ?: call.authenticationToken).orEmpty()
+        val verified = when (enc) {
+            SipMediaEncryption.ZRTP -> runCatching { call.authenticationTokenVerified }.getOrDefault(false)
+            SipMediaEncryption.SRTP, SipMediaEncryption.DTLS -> true
+            SipMediaEncryption.NONE -> false
+        }
+        if (enc != SipMediaEncryption.NONE) {
+            log("Media encryption active: ${enc.shortLabel}${if (sas.isNotBlank()) " (SAS $sas)" else ""}")
+        }
+        listener.onCallEncryptionChanged(key, enc, verified, sas)
+    }
+
+    private fun emitVideoState(key: String, call: Call, incomingVideoOffer: Boolean) {
+        val currentParams = call.currentParams
+        val videoEnabled = currentParams?.isVideoEnabled == true
+        val dir = currentParams?.videoDirection
+        val localActive = videoEnabled &&
+            (dir == MediaDirection.SendRecv || dir == MediaDirection.SendOnly) &&
+            runCatching { call.isCameraEnabled }.getOrDefault(true)
+        val remoteActive = videoEnabled &&
+            (dir == MediaDirection.SendRecv || dir == MediaDirection.RecvOnly)
+        listener.onCallVideoStateChanged(
+            callKey = key,
+            localVideoEnabled = localActive,
+            remoteVideoEnabled = remoteActive,
+            incomingVideoOffer = incomingVideoOffer,
+            canSwitchCamera = canSwitchCamera()
+        )
     }
 
     fun decline(key: String, busy: Boolean = false) {
@@ -370,8 +869,9 @@ class LinphoneEngine(
                 val number = remote?.username.orEmpty()
                 val name = remote?.displayName.orEmpty().ifBlank { number }
                 val accountId = accountIdForIncoming(call)
-                log("<- INVITE from $number")
-                listener.onIncomingCall(key, accountId, number, name)
+                val hasVideo = call.remoteParams?.isVideoEnabled == true
+                log("<- ${if (hasVideo) "VIDEO " else ""}INVITE from $number")
+                listener.onIncomingCall(key, accountId, number, name, hasVideoOffer = hasVideo)
             }
 
             Call.State.OutgoingRinging -> {
@@ -385,11 +885,36 @@ class LinphoneEngine(
             Call.State.Connected, Call.State.StreamsRunning -> {
                 val key = keyOf(call) ?: return
                 if (connectedKeys.add(key)) {
-                    val codec = call.currentParams?.usedAudioPayloadType?.mimeType ?: "SIP"
-                    log("SIP connected ($codec)")
-                    listener.onCallConnected(key, codec)
+                    val audioCodec = call.currentParams?.usedAudioPayloadType?.mimeType ?: "SIP"
+                    val videoCodec = call.currentParams?.usedVideoPayloadType?.mimeType
+                    val badge = if (call.currentParams?.isVideoEnabled == true && !videoCodec.isNullOrBlank()) {
+                        "$audioCodec / $videoCodec"
+                    } else {
+                        audioCodec
+                    }
+                    log("SIP connected ($badge)")
+                    listener.onCallConnected(key, badge)
                 } else if (remoteHeldKeys.remove(key)) {
                     listener.onRemoteHoldChanged(key, false)
+                }
+                emitEncryptionState(key, call)
+                emitVideoState(key, call, incomingVideoOffer = false)
+            }
+
+            Call.State.UpdatedByRemote -> {
+                val key = keyOf(call) ?: return
+                val remoteWantsVideo = call.remoteParams?.isVideoEnabled == true
+                val localHasVideo = call.currentParams?.isVideoEnabled == true
+                if (remoteWantsVideo && !localHasVideo) {
+                    runCatching { call.deferUpdate() }
+                    log("Remote peer requested video upgrade")
+                    emitVideoState(key, call, incomingVideoOffer = true)
+                } else {
+                    runCatching {
+                        val params = core.createCallParams(call)
+                        if (params != null) call.acceptUpdate(params)
+                    }
+                    emitVideoState(key, call, incomingVideoOffer = false)
                 }
             }
 
@@ -442,13 +967,9 @@ class LinphoneEngine(
     }
 
     private fun accountIdOf(account: Account): String? {
-        accounts.entries.firstOrNull { it.value === account }?.let { return it.key }
-        val identity = account.params.identityAddress ?: return null
-        val user = identity.username
-        val domain = identity.domain
-        return accountMeta.entries.firstOrNull {
-            it.value.cleanUser == user && it.value.domain.trim().equals(domain, ignoreCase = true)
-        }?.key
+        // Strict reference equality so removed/stale Account objects finishing unregister
+        // never overwrite registration state or trigger recovery loops on the active Account.
+        return accounts.entries.firstOrNull { it.value === account }?.key
     }
 
     private fun accountIdForIncoming(call: Call): String {
@@ -487,22 +1008,20 @@ class LinphoneEngine(
         return "sip:$hostPort;transport=$transport"
     }
 
-    private fun targetUriOf(target: String, domain: String): String {
-        val t = target.trim()
-        if (t.startsWith("sip:", ignoreCase = true) || t.startsWith("sips:", ignoreCase = true)) return t
-        if (t.contains('@')) return "sip:$t"
-        val clean = if (t.any { it.isLetter() }) {
-            t.filter { it.isLetterOrDigit() || it in setOf('.', '-', '_', '+') }
-        } else {
-            t.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+    private fun targetUriOf(target: String, domain: String): String? =
+        when (val resolved = SipTarget.resolve(target, domain)) {
+            is SipTarget.Result.Resolved -> resolved.uri
+            is SipTarget.Result.Invalid -> {
+                log("Invalid SIP target '$target' (${resolved.reason})")
+                null
+            }
         }
-        return "sip:$clean@$domain"
-    }
 
     private fun signatureOf(acc: SipAccount, embeddedRelayPort: Int? = null): String = listOf(
         acc.cleanUser, acc.authUsername.trim(), acc.password, acc.domain.trim(), acc.port,
         acc.outboundProxy.trim(), acc.transport.name, acc.displayName, acc.registerExpirySec,
-        acc.useEmbeddedTailscale, embeddedRelayPort ?: 0
+        acc.useEmbeddedTailscale, acc.mediaEncryption.name, acc.mediaEncryptionMandatory,
+        embeddedRelayPort ?: 0
     ).joinToString("|")
 
     private fun isLocalAddress(host: String): Boolean {
@@ -518,5 +1037,10 @@ class LinphoneEngine(
 
     private fun log(line: String) {
         listener.onSipLog(line)
+    }
+
+    companion object {
+        private const val MAX_AUTO_RECOVERY_ATTEMPTS = 5
+        private val RECOVERY_BACKOFF_MS = longArrayOf(3_000L, 6_000L, 12_000L, 20_000L, 30_000L)
     }
 }

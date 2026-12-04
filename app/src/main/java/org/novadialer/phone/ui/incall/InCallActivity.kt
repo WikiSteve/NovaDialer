@@ -1,17 +1,24 @@
 package org.novadialer.phone.ui.incall
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.view.HapticFeedbackConstants
+import android.view.TextureView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -24,6 +31,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,8 +50,11 @@ import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.HeadsetMic
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Pause
@@ -51,6 +62,8 @@ import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.SwapCalls
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -95,6 +109,7 @@ import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.CallPhase
 import org.novadialer.phone.model.CallTransportType
 import org.novadialer.phone.model.SecondaryCallInfo
+import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.ThemeMode
 import org.novadialer.phone.model.UnifiedCallInfo
 import org.novadialer.phone.service.CallActionReceiver
@@ -122,22 +137,44 @@ class InCallActivity : ComponentActivity() {
             var showKeypad by remember { mutableStateOf(false) }
 
             val primary = callState.primaryCall
+            var pendingCameraAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+            val cameraPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                val action = pendingCameraAction
+                pendingCameraAction = null
+                if (granted) action?.invoke()
+            }
+
+            fun runWithCameraPermission(action: () -> Unit) {
+                if (ContextCompat.checkSelfPermission(this@InCallActivity, Manifest.permission.CAMERA)
+                    == PackageManager.PERMISSION_GRANTED
+                ) {
+                    action()
+                } else {
+                    pendingCameraAction = action
+                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            }
 
             LaunchedEffect(primary) {
                 if (primary == null) {
+                    app.callCoordinator.setSipVideoWindows(null, null)
                     releaseProximityLock()
                     finish()
                 }
             }
 
-            // Smart proximity sensor lock: active only when on earpiece during live/dialing call and keypad closed
-            LaunchedEffect(primary?.phase, primary?.audioRoute, showKeypad) {
+            // Smart proximity sensor lock: active only when on earpiece during live/dialing audio call and keypad closed
+            LaunchedEffect(primary?.phase, primary?.audioRoute, primary?.isVideoCall, showKeypad) {
                 val shouldLockProximity = primary != null &&
                     !showKeypad &&
+                    !primary.isVideoCall &&
                     primary.audioRoute == AudioRoute.EARPIECE &&
                     primary.phase in setOf(
                         CallPhase.DIALING,
                         CallPhase.RINGING,
+                        CallPhase.INCOMING,
                         CallPhase.CONNECTING,
                         CallPhase.ACTIVE,
                         CallPhase.ON_HOLD
@@ -156,11 +193,45 @@ class InCallActivity : ComponentActivity() {
                         isOled = settings.themeMode == ThemeMode.OLED_BLACK,
                         showKeypad = showKeypad,
                         onToggleKeypad = { showKeypad = !showKeypad },
-                        onAnswer = { app.callCoordinator.answerCurrentOrById(primary.callId, primary.transportType) },
+                        onAnswer = {
+                            app.callCoordinator.answerCurrentOrById(
+                                primary.callId,
+                                primary.transportType,
+                                withVideo = false
+                            )
+                        },
+                        onAnswerVideo = {
+                            runWithCameraPermission {
+                                app.callCoordinator.answerCurrentOrById(
+                                    primary.callId,
+                                    primary.transportType,
+                                    withVideo = true
+                                )
+                            }
+                        },
                         onDecline = { app.callCoordinator.declineCurrentOrById(primary.callId, primary.transportType) },
                         onHangup = { app.callCoordinator.hangupCurrentOrById(primary.callId, primary.transportType) },
                         onToggleMute = { app.callCoordinator.toggleMute() },
                         onToggleHold = { app.callCoordinator.toggleHold() },
+                        onToggleVideo = {
+                            if (primary.localVideoEnabled) {
+                                app.callCoordinator.toggleSipVideo()
+                            } else {
+                                runWithCameraPermission { app.callCoordinator.toggleSipVideo() }
+                            }
+                        },
+                        onRespondVideoUpgrade = { accept ->
+                            if (accept) {
+                                runWithCameraPermission { app.callCoordinator.respondToRemoteVideoUpgrade(true) }
+                            } else {
+                                app.callCoordinator.respondToRemoteVideoUpgrade(false)
+                            }
+                        },
+                        onSwitchCamera = { app.callCoordinator.switchSipCamera() },
+                        onBindVideoWindows = { remote, preview ->
+                            app.callCoordinator.setSipVideoWindows(remote, preview)
+                        },
+                        onVerifyZrtp = { verified -> app.callCoordinator.verifyZrtpSas(verified) },
                         onSwap = { app.callCoordinator.swapCalls() },
                         onMerge = { app.callCoordinator.mergeConference() },
                         onSelectAudioRoute = { app.callCoordinator.selectAudioRoute(it) },
@@ -177,6 +248,7 @@ class InCallActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        NovaDialerApp.instance.callCoordinator.setSipVideoWindows(null, null)
         releaseProximityLock()
         super.onDestroy()
     }
@@ -239,10 +311,16 @@ private fun PixelInCallScreen(
     showKeypad: Boolean,
     onToggleKeypad: () -> Unit,
     onAnswer: () -> Unit,
+    onAnswerVideo: () -> Unit,
     onDecline: () -> Unit,
     onHangup: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleHold: () -> Unit,
+    onToggleVideo: () -> Unit,
+    onRespondVideoUpgrade: (Boolean) -> Unit,
+    onSwitchCamera: () -> Unit,
+    onBindVideoWindows: (remote: Any?, preview: Any?) -> Unit,
+    onVerifyZrtp: (Boolean) -> Unit,
     onSwap: () -> Unit,
     onMerge: () -> Unit,
     onSelectAudioRoute: (AudioRoute) -> Unit,
@@ -251,7 +329,28 @@ private fun PixelInCallScreen(
     val context = LocalContext.current
     val view = LocalView.current
     var showAudioDialog by remember { mutableStateOf(false) }
+    var showZrtpDialog by remember { mutableStateOf(false) }
     var dtmfTyped by remember(call.callId) { mutableStateOf("") }
+    var remoteTextureView by remember { mutableStateOf<TextureView?>(null) }
+    var previewTextureView by remember { mutableStateOf<TextureView?>(null) }
+
+    val showVideoStage = call.transportType == CallTransportType.SIP &&
+        call.phase != CallPhase.INCOMING &&
+        (call.localVideoEnabled || call.remoteVideoEnabled)
+
+    LaunchedEffect(showVideoStage, remoteTextureView, previewTextureView) {
+        if (showVideoStage) {
+            onBindVideoWindows(remoteTextureView, previewTextureView)
+        } else {
+            onBindVideoWindows(null, null)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            onBindVideoWindows(null, null)
+        }
+    }
 
     val photoBitmap = remember(call.contactPhotoUri) {
         call.contactPhotoUri?.let { uriStr ->
@@ -281,12 +380,37 @@ private fun PixelInCallScreen(
         modifier = Modifier
             .fillMaxSize()
             .then(backgroundModifier)
-            .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
+        if (showVideoStage) {
+            // Full-screen remote video surface
+            AndroidView(
+                factory = { ctx ->
+                    TextureView(ctx).also { remoteTextureView = it }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+            // Subtle top/bottom scrim so overlays remain readable over bright video
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.55f),
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.65f)
+                            )
+                        )
+                    )
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -348,6 +472,117 @@ private fun PixelInCallScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
+                    }
+                }
+
+                if (call.transportType == CallTransportType.SIP && call.mediaEncryption != SipMediaEncryption.NONE) {
+                    val isVerified = call.encryptionVerified
+                    val encBg = if (isVerified) Color(0xFF1E8E3E) else Color(0xFFE37400)
+                    Surface(
+                        shape = CircleShape,
+                        color = encBg.copy(alpha = 0.22f),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(enabled = call.mediaEncryption == SipMediaEncryption.ZRTP && call.zrtpSasToken.isNotBlank()) {
+                                showZrtpDialog = true
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (isVerified) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                contentDescription = null,
+                                tint = encBg,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = call.mediaEncryption.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = encBg
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ZRTP SAS verification prompt banner
+            if (call.transportType == CallTransportType.SIP &&
+                call.mediaEncryption == SipMediaEncryption.ZRTP &&
+                call.zrtpSasToken.isNotBlank() &&
+                !call.encryptionVerified &&
+                call.phase == CallPhase.ACTIVE
+            ) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFE37400).copy(alpha = 0.20f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showZrtpDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.LockOpen,
+                            contentDescription = null,
+                            tint = Color(0xFFE37400),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.zrtp_sas_banner, call.zrtpSasToken),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { showZrtpDialog = true }) {
+                            Text(stringResource(R.string.zrtp_verify_action))
+                        }
+                    }
+                }
+            }
+
+            // Incoming remote video upgrade banner during active audio call
+            if (call.transportType == CallTransportType.SIP &&
+                call.phase == CallPhase.ACTIVE &&
+                call.incomingVideoOffer
+            ) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Videocam,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.video_upgrade_request),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { onRespondVideoUpgrade(false) }) {
+                            Text(stringResource(R.string.decline))
+                        }
+                        TextButton(onClick = { onRespondVideoUpgrade(true) }) {
+                            Text(stringResource(R.string.answer))
+                        }
                     }
                 }
             }
@@ -424,67 +659,71 @@ private fun PixelInCallScreen(
             )
 
             if (!showKeypad) {
-                Spacer(Modifier.weight(1f))
+                if (showVideoStage) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
 
-                // Centered Pixel Avatar with subtle pulsing ring while connecting/ringing
-                val isPulsing = call.phase in setOf(
-                    CallPhase.DIALING,
-                    CallPhase.RINGING,
-                    CallPhase.INCOMING,
-                    CallPhase.CONNECTING
-                )
-                val pulseTransition = rememberInfiniteTransition(label = "ringPulse")
-                val pulseScale by pulseTransition.animateFloat(
-                    initialValue = 1f,
-                    targetValue = if (isPulsing) 1.14f else 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 1000),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "pulseScale"
-                )
+                    // Centered Pixel Avatar with subtle pulsing ring while connecting/ringing
+                    val isPulsing = call.phase in setOf(
+                        CallPhase.DIALING,
+                        CallPhase.RINGING,
+                        CallPhase.INCOMING,
+                        CallPhase.CONNECTING
+                    )
+                    val pulseTransition = rememberInfiniteTransition(label = "ringPulse")
+                    val pulseScale by pulseTransition.animateFloat(
+                        initialValue = 1f,
+                        targetValue = if (isPulsing) 1.14f else 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1000),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "pulseScale"
+                    )
 
-                Box(contentAlignment = Alignment.Center) {
-                    if (isPulsing) {
-                        Box(
-                            modifier = Modifier
-                                .size(156.dp)
-                                .scale(pulseScale)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(136.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (photoBitmap != null) {
-                                Image(
-                                    bitmap = photoBitmap,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                val initial = call.remoteName.ifBlank { call.remoteNumber }
-                                    .firstOrNull { it.isLetterOrDigit() }
-                                    ?.uppercaseChar()
-                                    ?.toString()
-                                    ?: "?"
-                                Text(
-                                    text = initial,
-                                    fontSize = 54.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                    Box(contentAlignment = Alignment.Center) {
+                        if (isPulsing) {
+                            Box(
+                                modifier = Modifier
+                                    .size(156.dp)
+                                    .scale(pulseScale)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(136.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (photoBitmap != null) {
+                                    Image(
+                                        bitmap = photoBitmap,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    val initial = call.remoteName.ifBlank { call.remoteNumber }
+                                        .firstOrNull { it.isLetterOrDigit() }
+                                        ?.uppercaseChar()
+                                        ?.toString()
+                                        ?: "?"
+                                    Text(
+                                        text = initial,
+                                        fontSize = 54.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
+                }
             } else {
                 Spacer(Modifier.height(12.dp))
                 // In-call DTMF Keypad Overlay
@@ -510,62 +749,95 @@ private fun PixelInCallScreen(
 
             // ================= BOTTOM CONTROLS (PIXEL MATERIAL YOU) =================
             if (call.phase == CallPhase.INCOMING) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onDecline()
-                        },
-                        shape = RoundedCornerShape(32.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFD93025),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(64.dp)
-                    ) {
-                        Icon(Icons.Rounded.CallEnd, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.decline),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    if (call.transportType == CallTransportType.SIP && call.incomingVideoOffer) {
+                        Button(
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onAnswerVideo()
+                            },
+                            shape = RoundedCornerShape(32.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(58.dp)
+                        ) {
+                            Icon(Icons.Rounded.Videocam, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.answer_with_video),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onAnswer()
-                        },
-                        shape = RoundedCornerShape(32.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1E8E3E),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(64.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Icon(Icons.Rounded.Call, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.answer),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Button(
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onDecline()
+                            },
+                            shape = RoundedCornerShape(32.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFD93025),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(64.dp)
+                        ) {
+                            Icon(Icons.Rounded.CallEnd, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.decline),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                onAnswer()
+                            },
+                            shape = RoundedCornerShape(32.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF1E8E3E),
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(64.dp)
+                        ) {
+                            Icon(Icons.Rounded.Call, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.answer),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             } else {
@@ -581,7 +853,8 @@ private fun PixelInCallScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             PixelControlTile(
                                 icon = Icons.Rounded.Dialpad,
@@ -630,6 +903,34 @@ private fun PixelInCallScreen(
                             }
                         }
 
+                        if (call.transportType == CallTransportType.SIP) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                PixelControlTile(
+                                    icon = if (call.localVideoEnabled) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
+                                    label = stringResource(R.string.video),
+                                    active = call.localVideoEnabled,
+                                    enabled = call.phase == CallPhase.ACTIVE || call.phase == CallPhase.CONNECTING,
+                                    onClick = onToggleVideo
+                                )
+                                if (call.localVideoEnabled && call.canSwitchCamera) {
+                                    PixelControlTile(
+                                        icon = Icons.Rounded.Cameraswitch,
+                                        label = stringResource(R.string.switch_camera),
+                                        active = false,
+                                        onClick = onSwitchCamera
+                                    )
+                                } else {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                                Spacer(Modifier.weight(2f))
+                            }
+                        }
+
                         Spacer(Modifier.height(18.dp))
 
                         // Iconic Pixel Red Pill Hang-Up Button
@@ -657,6 +958,88 @@ private fun PixelInCallScreen(
                 }
             }
         }
+
+        // Local camera PiP preview overlay (top-end) when local video is active
+        if (showVideoStage && call.localVideoEnabled) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color.Black,
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp, end = 16.dp)
+                    .size(width = 104.dp, height = 148.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(enabled = call.canSwitchCamera) { onSwitchCamera() }
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        TextureView(ctx).also { previewTextureView = it }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+
+    if (showZrtpDialog && call.zrtpSasToken.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { showZrtpDialog = false },
+            icon = {
+                Icon(
+                    imageVector = if (call.encryptionVerified) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                    contentDescription = null
+                )
+            },
+            title = { Text(stringResource(R.string.zrtp_dialog_title)) },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.zrtp_dialog_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = call.zrtpSasToken,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 4.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onVerifyZrtp(true)
+                        showZrtpDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.zrtp_verify_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        onVerifyZrtp(false)
+                        showZrtpDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.zrtp_verify_reject))
+                }
+            }
+        )
     }
 
     if (showAudioDialog) {
@@ -708,8 +1091,13 @@ private fun PixelInCallScreen(
     }
 }
 
+/**
+ * Equal-width control tile. Tiles share the row via weight(1f) instead of a fixed width, so
+ * 4 tiles never overflow on 360–393dp screens (fixed 78dp tiles needed 392dp and got pushed
+ * out of alignment). Label has a fixed single-line height so icons stay on one baseline.
+ */
 @Composable
-private fun PixelControlTile(
+private fun RowScope.PixelControlTile(
     icon: ImageVector,
     label: String,
     active: Boolean,
@@ -718,7 +1106,7 @@ private fun PixelControlTile(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(78.dp)
+        modifier = Modifier.weight(1f)
     ) {
         Surface(
             shape = CircleShape,
@@ -750,6 +1138,9 @@ private fun PixelControlTile(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
             color = if (enabled) {
                 MaterialTheme.colorScheme.onSurfaceVariant
             } else {

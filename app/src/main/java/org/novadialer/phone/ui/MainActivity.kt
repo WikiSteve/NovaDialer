@@ -55,12 +55,14 @@ import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Schedule
@@ -71,6 +73,8 @@ import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -94,6 +98,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,16 +122,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import org.novadialer.phone.NovaDialerApp
 import org.novadialer.phone.R
+import org.novadialer.phone.messaging.VoipMessageRepository
+import org.novadialer.phone.messaging.VoipMessageSendResult
 import org.novadialer.phone.model.AvailableLinesSnapshot
 import org.novadialer.phone.model.CallDirection
 import org.novadialer.phone.model.CallLineId
 import org.novadialer.phone.model.CallTransportType
 import org.novadialer.phone.model.DeviceContact
 import org.novadialer.phone.model.FavoriteContact
+import org.novadialer.phone.model.LineTransportKind
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.UnifiedCallRecord
 import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.routing.ListTapDecision
+import org.novadialer.phone.routing.SipTarget
 import org.novadialer.phone.routing.TapSource
 import org.novadialer.phone.service.CallPlacementResult
 import org.novadialer.phone.service.CustomRingbackManager
@@ -137,6 +146,9 @@ import org.novadialer.phone.ui.components.StrictRouteErrorDialog
 import org.novadialer.phone.ui.contacts.ContactCardSheet
 import org.novadialer.phone.ui.dialpad.DialpadSheet
 import org.novadialer.phone.ui.incall.InCallActivity
+import org.novadialer.phone.ui.messages.MessageThreadSheet
+import org.novadialer.phone.ui.messages.MessagesTab
+import org.novadialer.phone.ui.messages.NewSipMessageDialog
 import org.novadialer.phone.ui.settings.LinesAndSettingsSheet
 import org.novadialer.phone.ui.theme.NovaDialerTheme
 import java.text.SimpleDateFormat
@@ -146,12 +158,14 @@ import java.util.Locale
 private data class IncomingIntentEvent(
     val id: Long = System.nanoTime(),
     val dialNumber: String = "",
-    val openLinePicker: Boolean = false
+    val openLinePicker: Boolean = false,
+    val openMessageThreadKey: String = ""
 )
 
 private data class PendingLinePick(
     val number: String,
-    val displayName: String
+    val displayName: String,
+    val filterKind: LineTransportKind? = null
 )
 
 private enum class RecentsFilter {
@@ -191,6 +205,11 @@ class MainActivity : ComponentActivity() {
 
     private fun parseIntent(intent: Intent?) {
         if (intent == null) return
+        val threadKey = intent.getStringExtra(EXTRA_OPEN_MESSAGE_THREAD).orEmpty()
+        if (threadKey.isNotBlank()) {
+            intentEvents.value = IncomingIntentEvent(openMessageThreadKey = threadKey)
+            return
+        }
         val extraNumber = intent.getStringExtra(EXTRA_INITIAL_NUMBER).orEmpty()
         val openPicker = intent.getBooleanExtra(EXTRA_OPEN_LINE_PICKER, false)
         if (extraNumber.isNotBlank()) {
@@ -201,7 +220,16 @@ class MainActivity : ComponentActivity() {
         val data = intent.data ?: return
         val scheme = data.scheme?.lowercase().orEmpty()
         if (scheme == "tel" || scheme == "sip" || scheme == "sips") {
-            val raw = Uri.decode(data.schemeSpecificPart.orEmpty()).trim()
+            val ssp = data.schemeSpecificPart.orEmpty().trim()
+            // Never Uri.decode a SIP scheme-specific part: it can turn %40 into '@' and change
+            // the parsed user/host. Keep the scheme so external sips: links are not downgraded.
+            val raw = when (scheme) {
+                "sip", "sips" ->
+                    if (ssp.startsWith("sip:", ignoreCase = true) ||
+                        ssp.startsWith("sips:", ignoreCase = true)
+                    ) ssp else "$scheme:$ssp"
+                else -> Uri.decode(ssp)
+            }
             if (raw.isNotBlank()) {
                 intentEvents.value = IncomingIntentEvent(dialNumber = raw, openLinePicker = false)
             }
@@ -211,6 +239,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_INITIAL_NUMBER = "extra_initial_number"
         const val EXTRA_OPEN_LINE_PICKER = "extra_open_line_picker"
+        const val EXTRA_OPEN_MESSAGE_THREAD = "extra_open_message_thread"
     }
 }
 
@@ -235,16 +264,23 @@ private fun NovaDialerMainScreen(
     val tailscaleStatus by app.tailscaleMonitor.status.collectAsState()
     val embeddedTsStatus by app.embeddedTailscaleManager.status.collectAsState()
     val strictError by app.callCoordinator.lastStrictError.collectAsState()
+    val conversations by app.voipMessageRepository.conversations.collectAsState()
+    val totalUnreadMessages by app.voipMessageRepository.totalUnreadCount.collectAsState()
+    val messagesVersion by app.voipMessageRepository.messagesVersion.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(1) }
     var recentsFilter by remember { mutableStateOf(RecentsFilter.ALL) }
     var selectedRecentKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedContactForCard by remember { mutableStateOf<DeviceContact?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    var showDialpad by remember { mutableStateOf(false) }
-    var dialpadNumber by remember { mutableStateOf("") }
+    var showDialpad by rememberSaveable {
+        mutableStateOf(app.settingsRepository.current.openDialpadOnStart && incomingEvent == null)
+    }
+    var dialpadNumber by rememberSaveable { mutableStateOf("") }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showAddFavoriteDialog by remember { mutableStateOf(false) }
+    var activeMessageThreadKey by remember { mutableStateOf<String?>(null) }
+    var showNewMessageDialog by remember { mutableStateOf(false) }
     var pendingLinePick by remember { mutableStateOf<PendingLinePick?>(null) }
     var isDefaultDialer by remember { mutableStateOf(DefaultDialerHelper.isDefaultDialer(context)) }
     var dismissDefaultBanner by remember { mutableStateOf(false) }
@@ -253,6 +289,7 @@ private fun NovaDialerMainScreen(
     val favoritesGridState = rememberLazyGridState()
     val recentsListState = rememberLazyListState()
     val contactsListState = rememberLazyListState()
+    val messagesListState = rememberLazyListState()
 
     var hasContactsPermission by remember {
         mutableStateOf(hasPermission(context, Manifest.permission.READ_CONTACTS))
@@ -281,11 +318,20 @@ private fun NovaDialerMainScreen(
 
     LaunchedEffect(incomingEvent) {
         if (incomingEvent != null) {
-            if (incomingEvent.openLinePicker) {
-                pendingLinePick = PendingLinePick(incomingEvent.dialNumber, incomingEvent.dialNumber)
-            } else {
-                dialpadNumber = incomingEvent.dialNumber
-                showDialpad = true
+            when {
+                incomingEvent.openMessageThreadKey.isNotBlank() -> {
+                    selectedTab = 3
+                    showDialpad = false
+                    activeMessageThreadKey = incomingEvent.openMessageThreadKey
+                    app.voipMessageRepository.markThreadRead(incomingEvent.openMessageThreadKey)
+                }
+                incomingEvent.openLinePicker -> {
+                    pendingLinePick = PendingLinePick(incomingEvent.dialNumber, incomingEvent.dialNumber)
+                }
+                else -> {
+                    dialpadNumber = incomingEvent.dialNumber
+                    showDialpad = true
+                }
             }
             onConsumeIncomingEvent()
         }
@@ -325,6 +371,7 @@ private fun NovaDialerMainScreen(
                 app.simRepository.refreshSims()
                 app.callLogRepository.refreshAll()
                 app.tailscaleMonitor.refresh(notifyIfChanged = true)
+                app.callCoordinator.onAppForeground()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -409,6 +456,15 @@ private fun NovaDialerMainScreen(
         }
     }
 
+    val filteredConversations = remember(conversations, searchQuery) {
+        if (searchQuery.isBlank()) conversations
+        else conversations.filter { c ->
+            c.remoteDisplayName.contains(searchQuery, ignoreCase = true) ||
+                c.remoteAddress.contains(searchQuery, ignoreCase = true) ||
+                c.lastMessagePreview.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
     val enabledSips = remember(sipAccounts) { sipAccounts.filter { it.enabled } }
     val onlineSipsCount = remember(enabledSips, sipStatuses) {
         enabledSips.count { sipStatuses[it.id]?.state == RegistrationState.REGISTERED }
@@ -474,6 +530,7 @@ private fun NovaDialerMainScreen(
                             BasicTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
+                                enabled = !showDialpad,
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                                     color = MaterialTheme.colorScheme.onSurface
@@ -633,16 +690,27 @@ private fun NovaDialerMainScreen(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    dialpadNumber = ""
-                    showDialpad = true
-                },
-                shape = RoundedCornerShape(18.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            ) {
-                Icon(Icons.Rounded.Dialpad, contentDescription = stringResource(R.string.dialpad_desc))
+            if (selectedTab == 3) {
+                FloatingActionButton(
+                    onClick = { showNewMessageDialog = true },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.messages_new))
+                }
+            } else {
+                FloatingActionButton(
+                    onClick = {
+                        dialpadNumber = ""
+                        showDialpad = true
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Icon(Icons.Rounded.Dialpad, contentDescription = stringResource(R.string.dialpad_desc))
+                }
             }
         },
         bottomBar = {
@@ -651,19 +719,35 @@ private fun NovaDialerMainScreen(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     icon = { Icon(Icons.Rounded.Star, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_favorites)) }
+                    label = { Text(stringResource(R.string.tab_favorites), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
                     icon = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_recents)) }
+                    label = { Text(stringResource(R.string.tab_recents), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Rounded.People, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_contacts)) }
+                    label = { Text(stringResource(R.string.tab_contacts), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (totalUnreadMessages > 0) {
+                                    Badge { Text(totalUnreadMessages.coerceAtMost(99).toString()) }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Rounded.ChatBubble, contentDescription = null)
+                        }
+                    },
+                    label = { Text(stringResource(R.string.tab_messages), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
         }
@@ -757,6 +841,22 @@ private fun NovaDialerMainScreen(
                         handleListTap(TapSource.Contact(contact.number, contact.name))
                     }
                 )
+
+                3 -> MessagesTab(
+                    conversations = filteredConversations,
+                    listState = messagesListState,
+                    sipAccounts = sipAccounts,
+                    sipStatuses = sipStatuses,
+                    onOpenConversation = { conv ->
+                        activeMessageThreadKey = conv.threadKey
+                        app.voipMessageRepository.markThreadRead(conv.threadKey)
+                    },
+                    onDeleteConversation = { key ->
+                        if (activeMessageThreadKey == key) activeMessageThreadKey = null
+                        app.voipMessageRepository.deleteThread(key)
+                    },
+                    onComposeNew = { showNewMessageDialog = true }
+                )
             }
         }
     }
@@ -767,6 +867,9 @@ private fun NovaDialerMainScreen(
             lines = availableLines,
             selectedLineId = settings.selectedLineId,
             forceEmergencyViaSim = settings.forceEmergencyViaSim,
+            listTapBehavior = settings.listTapBehavior,
+            callButtonMode = settings.dialpadCallButtonMode,
+            skin = settings.dialpadSkin,
             emergencyDetector = app.callCoordinator.emergencyDetector,
             contacts = deviceContacts,
             onSelectLine = { app.settingsRepository.setSelectedLine(it, markAsUserChosen = true) },
@@ -775,6 +878,9 @@ private fun NovaDialerMainScreen(
                 if (result is CallPlacementResult.Placed) {
                     showDialpad = false
                 }
+            },
+            onAskLine = { number, displayName, filterKind ->
+                pendingLinePick = PendingLinePick(number, displayName, filterKind)
             },
             onDismiss = { showDialpad = false }
         )
@@ -839,6 +945,11 @@ private fun NovaDialerMainScreen(
             },
             onSetForceEmergencyViaSim = { app.settingsRepository.setForceEmergencyViaSim(it) },
             onSetListTapBehavior = { app.settingsRepository.setListTapBehavior(it) },
+            onSetDialpadCallButtonMode = { app.settingsRepository.setDialpadCallButtonMode(it) },
+            onSetDialpadSkin = { app.settingsRepository.setDialpadSkin(it) },
+            onSetOpenDialpadOnStart = { app.settingsRepository.setOpenDialpadOnStart(it) },
+            onLoadAudioCodecs = { app.callCoordinator.getSipAudioCodecs() },
+            onSaveAudioCodecs = { app.callCoordinator.updateAudioCodecPreferences(it) },
             onSetThemeMode = { app.settingsRepository.setThemeMode(it) },
             onSetDynamicColor = { app.settingsRepository.setDynamicColor(it) },
             onSetCustomRingbackEnabled = { app.settingsRepository.setCustomRingbackEnabled(it) },
@@ -884,11 +995,66 @@ private fun NovaDialerMainScreen(
         LinePickerDialog(
             targetDisplay = pick.displayName.ifBlank { pick.number },
             lines = availableLines,
+            filterKind = pick.filterKind ?: if (SipTarget.looksLikeSipTarget(pick.number)) LineTransportKind.SIP else null,
             onSelectLine = { chosenLine ->
                 pendingLinePick = null
-                app.callCoordinator.placeCall(pick.number, chosenLine, pick.displayName)
+                val result = app.callCoordinator.placeCall(pick.number, chosenLine, pick.displayName)
+                if (result is CallPlacementResult.Placed) {
+                    showDialpad = false
+                }
             },
             onDismiss = { pendingLinePick = null }
+        )
+    }
+
+    activeMessageThreadKey?.let { threadKey ->
+        val conv = conversations.firstOrNull { it.threadKey == threadKey }
+        if (conv != null) {
+            val threadMessages = remember(threadKey, messagesVersion) {
+                app.voipMessageRepository.getMessagesForThread(threadKey)
+            }
+            val acc = sipAccounts.firstOrNull { it.id == conv.accountId }
+            MessageThreadSheet(
+                conversation = conv,
+                messages = threadMessages,
+                account = acc,
+                accountStatus = sipStatuses[conv.accountId],
+                onSend = { accountId, target, body, displayName ->
+                    app.callCoordinator.sendSipMessage(accountId, target, body, displayName)
+                },
+                onCallPeer = { accountId, target, displayName ->
+                    activeMessageThreadKey = null
+                    app.callCoordinator.placeCall(target, CallLineId.Sip(accountId), displayName)
+                },
+                onDeleteMessage = { msgId ->
+                    app.voipMessageRepository.deleteMessage(msgId)
+                },
+                onDeleteThread = {
+                    activeMessageThreadKey = null
+                    app.voipMessageRepository.deleteThread(threadKey)
+                },
+                onActiveThreadChanged = { openKey ->
+                    app.callCoordinator.activeMessageThreadKey = openKey
+                },
+                onDismiss = { activeMessageThreadKey = null }
+            )
+        }
+    }
+
+    if (showNewMessageDialog) {
+        NewSipMessageDialog(
+            sipAccounts = sipAccounts,
+            sipStatuses = sipStatuses,
+            onSend = { accountId, target, body ->
+                val result = app.callCoordinator.sendSipMessage(accountId, target, body)
+                if (result is VoipMessageSendResult.Dispatched) {
+                    activeMessageThreadKey = result.threadKey.ifBlank {
+                        VoipMessageRepository.threadKeyOf(accountId, target)
+                    }
+                }
+                result
+            },
+            onDismiss = { showNewMessageDialog = false }
         )
     }
 

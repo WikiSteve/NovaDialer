@@ -163,6 +163,10 @@ class CallRouterStressTest {
 
                     is RouteDecision.PlaceSipCall -> {
                         assertEquals("Iter $iter: SIP call MUST match exact requested SIP!", requestedLine, CallLineId.Sip(d.accountId))
+                        assertTrue(
+                            "Iter $iter: SIP target must be a canonical sip:/sips: URI, got '${d.target}'",
+                            d.target.startsWith("sip:") || d.target.startsWith("sips:")
+                        )
                         val acc = lines.findSip(CallLineId.Sip(d.accountId))
                         assertNotNull("Iter $iter: SIP account must exist!", acc)
                         assertTrue("Iter $iter: SIP account must be enabled!", acc!!.enabled)

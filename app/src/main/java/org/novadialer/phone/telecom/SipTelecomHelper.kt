@@ -42,7 +42,7 @@ class SipTelecomHelper(private val context: Context) {
     ): Boolean {
         return try {
             registerPhoneAccount()
-            val uri = Uri.fromParts(PhoneAccount.SCHEME_SIP, number, null)
+            val uri = sipAddressOf(number)
             val extras = Bundle().apply {
                 putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, phoneAccountHandle)
                 putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, false)
@@ -71,7 +71,7 @@ class SipTelecomHelper(private val context: Context) {
     ): Boolean {
         return try {
             registerPhoneAccount()
-            val uri = Uri.fromParts(PhoneAccount.SCHEME_SIP, number, null)
+            val uri = sipAddressOf(number)
             val extras = Bundle().apply {
                 putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, uri)
                 putString(EXTRA_SIP_CALL_ID, callId)
@@ -83,6 +83,22 @@ class SipTelecomHelper(private val context: Context) {
             true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    /**
+     * Builds a well-formed Telecom address. Never calls fromParts with a value that already
+     * has a scheme (which would produce sip:sip:...). The self-managed PhoneAccount only
+     * advertises "sip", so a sips: target is wrapped as sip: for Telecom; the true target is
+     * carried in EXTRA_REMOTE_NUMBER and used by the engine, so it is not downgraded.
+     */
+    private fun sipAddressOf(number: String): Uri {
+        val trimmed = number.trim()
+        return when {
+            trimmed.startsWith("sip:", ignoreCase = true) -> Uri.parse(trimmed)
+            trimmed.startsWith("sips:", ignoreCase = true) ->
+                Uri.parse("sip:" + trimmed.substring("sips:".length))
+            else -> Uri.fromParts(PhoneAccount.SCHEME_SIP, trimmed, null)
         }
     }
 

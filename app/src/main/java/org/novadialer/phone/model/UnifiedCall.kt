@@ -54,7 +54,15 @@ data class UnifiedCallInfo(
     val conferenceCount: Int = 0,
     val audioRoute: AudioRoute = AudioRoute.EARPIECE,
     val availableRoutes: Set<AudioRoute> = setOf(AudioRoute.EARPIECE, AudioRoute.SPEAKER),
-    val detailBadge: String = ""
+    val detailBadge: String = "",
+    val mediaEncryption: SipMediaEncryption = SipMediaEncryption.NONE,
+    val encryptionVerified: Boolean = false,
+    val zrtpSasToken: String = "",
+    val isVideoCall: Boolean = false,
+    val localVideoEnabled: Boolean = false,
+    val remoteVideoEnabled: Boolean = false,
+    val incomingVideoOffer: Boolean = false,
+    val canSwitchCamera: Boolean = false
 )
 
 @Immutable

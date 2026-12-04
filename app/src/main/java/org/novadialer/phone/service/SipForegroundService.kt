@@ -1,5 +1,6 @@
 package org.novadialer.phone.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -8,6 +9,7 @@ import android.app.Person
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
@@ -17,6 +19,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -166,6 +169,16 @@ class SipForegroundService : Service() {
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
         )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_SIP_MESSAGES,
+                getString(R.string.channel_sip_messages),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                enableVibration(true)
+            }
+        )
     }
 
     companion object {
@@ -176,9 +189,11 @@ class SipForegroundService : Service() {
         private const val CHANNEL_INCOMING_CALL = "nova_sip_incoming"
         private const val CHANNEL_ONGOING_CALL = "nova_sip_ongoing"
         private const val CHANNEL_ESSENTIAL_MISSED = "nova_essential_missed"
+        private const val CHANNEL_SIP_MESSAGES = "nova_sip_messages"
         private const val STATUS_NOTIFICATION_ID = 1001
         private const val CALL_NOTIFICATION_ID = 1002
         private const val MISSED_NOTIFICATION_ID = 1003
+        private const val MESSAGE_NOTIFICATION_BASE_ID = 2000
 
         fun start(context: Context) {
             val intent = Intent(context, SipForegroundService::class.java)
@@ -297,12 +312,27 @@ class SipForegroundService : Service() {
                     .setUsesChronometer(true)
                     .setOngoing(true)
                     .build()
+                val hasCameraPerm = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
                 val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                    if (call.isVideoCall && hasCameraPerm) {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+                    } else {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                    }
                 } else 0
                 if (runCatching {
                         ServiceCompat.startForeground(service, STATUS_NOTIFICATION_ID, callStyleNotif, fgsType)
-                    }.isSuccess
+                    }.isSuccess || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && runCatching {
+                        ServiceCompat.startForeground(
+                            service,
+                            STATUS_NOTIFICATION_ID,
+                            callStyleNotif,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                        )
+                    }.isSuccess)
                 ) return
             }
 
@@ -335,6 +365,37 @@ class SipForegroundService : Service() {
                 .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
                 .build()
             runCatching { nm.notify(MISSED_NOTIFICATION_ID, notif) }
+        }
+
+        fun showIncomingMessageNotification(
+            context: Context,
+            lineLabel: String,
+            senderName: String,
+            body: String,
+            threadKey: String
+        ) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notifId = MESSAGE_NOTIFICATION_BASE_ID + (threadKey.hashCode() and 0x0FFF)
+            val openThread = PendingIntent.getActivity(
+                context,
+                notifId,
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(MainActivity.EXTRA_OPEN_MESSAGE_THREAD, threadKey)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notif = NotificationCompat.Builder(context, CHANNEL_SIP_MESSAGES)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle("$senderName ($lineLabel)")
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(openThread)
+                .setAutoCancel(true)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .build()
+            runCatching { nm.notify(notifId, notif) }
         }
 
         fun clearCallNotification(context: Context) {
