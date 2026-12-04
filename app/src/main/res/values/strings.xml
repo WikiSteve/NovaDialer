@@ -261,4 +261,23 @@
     <string name="messages_copy">Copy message</string>
     <string name="messages_copied">Copied to clipboard</string>
     <string name="messages_delete_single">Delete message</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">None</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Media encryption</string>
+    <string name="media_encryption_mandatory_title">Require encryption</string>
+    <string name="media_encryption_mandatory_subtitle">Reject call if peer does not support media encryption</string>
+    <string name="video">Video</string>
+    <string name="switch_camera">Flip</string>
+    <string name="answer_with_video">Answer with video</string>
+    <string name="video_upgrade_request">Incoming video request</string>
+    <string name="zrtp_sas_banner">ZRTP code: %1$s</string>
+    <string name="zrtp_verify_action">Verify</string>
+    <string name="zrtp_dialog_title">Verify ZRTP encryption</string>
+    <string name="zrtp_dialog_body">Compare this security code aloud with the other person. If it matches, your call is end-to-end encrypted.</string>
+    <string name="zrtp_verify_confirm">Code matches</string>
+    <string name="zrtp_verify_reject">Mismatch</string>
 </resources>

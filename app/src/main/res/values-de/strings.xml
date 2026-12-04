@@ -248,4 +248,23 @@
     <string name="messages_copy">Nachricht kopieren</string>
     <string name="messages_copied">In Zwischenablage kopiert</string>
     <string name="messages_delete_single">Nachricht löschen</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Keine</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Medienverschlüsselung</string>
+    <string name="media_encryption_mandatory_title">Verschlüsselung erzwingen</string>
+    <string name="media_encryption_mandatory_subtitle">Anruf ablehnen, wenn die Gegenseite keine Verschlüsselung unterstützt</string>
+    <string name="video">Video</string>
+    <string name="switch_camera">Kamera</string>
+    <string name="answer_with_video">Mit Video annehmen</string>
+    <string name="video_upgrade_request">Eingehende Videoanfrage</string>
+    <string name="zrtp_sas_banner">ZRTP-Code: %1$s</string>
+    <string name="zrtp_verify_action">Prüfen</string>
+    <string name="zrtp_dialog_title">ZRTP-Verschlüsselung prüfen</string>
+    <string name="zrtp_dialog_body">Vergleichen Sie diesen Sicherheitscode laut mit Ihrem Gesprächspartner. Bei Übereinstimmung ist der Anruf Ende-zu-Ende-verschlüsselt.</string>
+    <string name="zrtp_verify_confirm">Code stimmt</string>
+    <string name="zrtp_verify_reject">Stimmt nicht</string>
 </resources>

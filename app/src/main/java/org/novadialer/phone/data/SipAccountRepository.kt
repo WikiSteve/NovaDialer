@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.novadialer.phone.model.ProviderPreset
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
@@ -86,6 +87,8 @@ class SipAccountRepository(context: Context) {
                     put("preset", acc.preset.name)
                     put("enabled", acc.enabled)
                     put("useEmbeddedTailscale", acc.useEmbeddedTailscale)
+                    put("mediaEncryption", acc.mediaEncryption.name)
+                    put("mediaEncryptionMandatory", acc.mediaEncryptionMandatory)
                     put("registerExpirySec", acc.registerExpirySec)
                     put("keepAliveIntervalSec", acc.keepAliveIntervalSec)
                 }
@@ -121,6 +124,10 @@ class SipAccountRepository(context: Context) {
                             }.getOrDefault(ProviderPreset.CUSTOM),
                             enabled = obj.optBoolean("enabled", true),
                             useEmbeddedTailscale = obj.optBoolean("useEmbeddedTailscale", false),
+                            mediaEncryption = runCatching {
+                                SipMediaEncryption.valueOf(obj.optString("mediaEncryption", "NONE"))
+                            }.getOrDefault(SipMediaEncryption.NONE),
+                            mediaEncryptionMandatory = obj.optBoolean("mediaEncryptionMandatory", false),
                             registerExpirySec = obj.optInt("registerExpirySec", 180),
                             keepAliveIntervalSec = obj.optInt("keepAliveIntervalSec", 25)
                         )

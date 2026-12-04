@@ -248,4 +248,23 @@
     <string name="messages_copy">העתק הודעה</string>
     <string name="messages_copied">הועתק ללוח</string>
     <string name="messages_delete_single">מחק הודעה</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">ללא</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">הצפנת מדיה</string>
+    <string name="media_encryption_mandatory_title">חייב הצפנה</string>
+    <string name="media_encryption_mandatory_subtitle">דחה שיחה אם הצד השני אינו תומך בהצפנה</string>
+    <string name="video">וידאו</string>
+    <string name="switch_camera">מצלמה</string>
+    <string name="answer_with_video">ענה בווידאו</string>
+    <string name="video_upgrade_request">בקשת שיחת וידאו</string>
+    <string name="zrtp_sas_banner">קוד ZRTP: %1$s</string>
+    <string name="zrtp_verify_action">אמת</string>
+    <string name="zrtp_dialog_title">אימות הצפנת ZRTP</string>
+    <string name="zrtp_dialog_body">השווה קוד אבטחה זה בקול עם הצד השני. אם הוא תואם, השיחה מוצפנת מקצה לקצה.</string>
+    <string name="zrtp_verify_confirm">הקוד תואם</string>
+    <string name="zrtp_verify_reject">לא תואם</string>
 </resources>

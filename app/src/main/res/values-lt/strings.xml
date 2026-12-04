@@ -248,4 +248,23 @@
     <string name="messages_copy">Kopijuoti žinutę</string>
     <string name="messages_copied">Nukopijuota</string>
     <string name="messages_delete_single">Ištrinti žinutę</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Nėra</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Medijos šifravimas</string>
+    <string name="media_encryption_mandatory_title">Reikalauti šifravimo</string>
+    <string name="media_encryption_mandatory_subtitle">Atmesti skambutį, jei pašnekovas nepalaiko šifravimo</string>
+    <string name="video">Vaizdas</string>
+    <string name="switch_camera">Kamera</string>
+    <string name="answer_with_video">Atsiliepti su vaizdu</string>
+    <string name="video_upgrade_request">Vaizdo skambučio užklausa</string>
+    <string name="zrtp_sas_banner">ZRTP kodas: %1$s</string>
+    <string name="zrtp_verify_action">Patvirtinti</string>
+    <string name="zrtp_dialog_title">Patvirtinti ZRTP šifravimą</string>
+    <string name="zrtp_dialog_body">Palyginkite šį saugos kodą balsu su pašnekovu. Jei jis sutampa, skambutis yra visiškai užšifruotas.</string>
+    <string name="zrtp_verify_confirm">Kodas sutampa</string>
+    <string name="zrtp_verify_reject">Nesutampa</string>
 </resources>

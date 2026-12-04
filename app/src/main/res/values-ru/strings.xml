@@ -261,4 +261,23 @@
     <string name="messages_copy">Копировать сообщение</string>
     <string name="messages_copied">Скопировано в буфер</string>
     <string name="messages_delete_single">Удалить сообщение</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Нет</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Шифрование медиа</string>
+    <string name="media_encryption_mandatory_title">Требовать шифрование</string>
+    <string name="media_encryption_mandatory_subtitle">Отклонять вызов, если собеседник не поддерживает шифрование</string>
+    <string name="video">Видео</string>
+    <string name="switch_camera">Камера</string>
+    <string name="answer_with_video">Ответить с видео</string>
+    <string name="video_upgrade_request">Запрос на видеозвонок</string>
+    <string name="zrtp_sas_banner">Код ZRTP: %1$s</string>
+    <string name="zrtp_verify_action">Сверить</string>
+    <string name="zrtp_dialog_title">Проверка шифрования ZRTP</string>
+    <string name="zrtp_dialog_body">Сверьте этот код вслух с собеседником. Если он совпадает, вызов защищён сквозным шифрованием.</string>
+    <string name="zrtp_verify_confirm">Код совпадает</string>
+    <string name="zrtp_verify_reject">Не совпадает</string>
 </resources>

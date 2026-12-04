@@ -248,4 +248,23 @@
     <string name="messages_copy">复制消息</string>
     <string name="messages_copied">已复制到剪贴板</string>
     <string name="messages_delete_single">删除消息</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">无</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">媒体加密</string>
+    <string name="media_encryption_mandatory_title">强制加密</string>
+    <string name="media_encryption_mandatory_subtitle">若对方不支持媒体加密则拒绝通话</string>
+    <string name="video">视频</string>
+    <string name="switch_camera">切换镜头</string>
+    <string name="answer_with_video">视频接听</string>
+    <string name="video_upgrade_request">对方请求切换为视频通话</string>
+    <string name="zrtp_sas_banner">ZRTP 验证码：%1$s</string>
+    <string name="zrtp_verify_action">验证</string>
+    <string name="zrtp_dialog_title">验证 ZRTP 加密</string>
+    <string name="zrtp_dialog_body">请与对方口头核对此安全码。如果一致，说明通话已受端到端加密保护。</string>
+    <string name="zrtp_verify_confirm">验证码一致</string>
+    <string name="zrtp_verify_reject">不一致</string>
 </resources>

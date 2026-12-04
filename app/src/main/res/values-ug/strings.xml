@@ -248,4 +248,23 @@
     <string name="messages_copy">ئۇچۇرنى كۆچۈرۈش</string>
     <string name="messages_copied">كۆچۈرۈلدى</string>
     <string name="messages_delete_single">ئۇچۇرنى ئۆچۈرۈش</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">يوق</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">ۋاسىتە شىفىرلاش</string>
+    <string name="media_encryption_mandatory_title">شىفىرلاشنى تەلەپ قىلىش</string>
+    <string name="media_encryption_mandatory_subtitle">قارشى تەرەپ شىفىرلاشنى قوللىمىسا چاقىرىشنى رەت قىلىش</string>
+    <string name="video">ۋىدىئو</string>
+    <string name="switch_camera">كامېرا</string>
+    <string name="answer_with_video">ۋىدىئو بىلەن جاۋاب بېرىش</string>
+    <string name="video_upgrade_request">ۋىدىئو چاقىرىش تەلىپى</string>
+    <string name="zrtp_sas_banner">ZRTP كودى: %1$s</string>
+    <string name="zrtp_verify_action">دەلىللەش</string>
+    <string name="zrtp_dialog_title">ZRTP شىفىرلاشنى دەلىللەش</string>
+    <string name="zrtp_dialog_body">بۇ بىخەتەرلىك كودىنى قارشى تەرەپ بىلەن سېلىشتۇرۇڭ. ماس كەلسە، سۆھبەت تولۇق شىفىرلانغان.</string>
+    <string name="zrtp_verify_confirm">كود ماس كەلدى</string>
+    <string name="zrtp_verify_reject">ماس كەلمىدى</string>
 </resources>

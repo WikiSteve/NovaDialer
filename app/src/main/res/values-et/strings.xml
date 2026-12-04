@@ -248,4 +248,23 @@
     <string name="messages_copy">Kopeeri sõnum</string>
     <string name="messages_copied">Kopeeritud</string>
     <string name="messages_delete_single">Kustuta sõnum</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Puudub</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Meedia krüpteerimine</string>
+    <string name="media_encryption_mandatory_title">Nõua krüpteerimist</string>
+    <string name="media_encryption_mandatory_subtitle">Keeldu kõnest, kui vastaspool ei toeta krüpteerimist</string>
+    <string name="video">Video</string>
+    <string name="switch_camera">Kaamera</string>
+    <string name="answer_with_video">Vasta videoga</string>
+    <string name="video_upgrade_request">Sissetulev videopäring</string>
+    <string name="zrtp_sas_banner">ZRTP kood: %1$s</string>
+    <string name="zrtp_verify_action">Kinnita</string>
+    <string name="zrtp_dialog_title">Kinnita ZRTP krüpteering</string>
+    <string name="zrtp_dialog_body">Võrdle seda turvakoodi valjusti teise osapoolega. Kui see kattub, on kõne otspunktkrüpteeritud.</string>
+    <string name="zrtp_verify_confirm">Kood kattub</string>
+    <string name="zrtp_verify_reject">Ei kattu</string>
 </resources>

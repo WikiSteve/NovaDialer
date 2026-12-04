@@ -248,4 +248,23 @@
     <string name="messages_copy">Kopēt ziņu</string>
     <string name="messages_copied">Nokopēts</string>
     <string name="messages_delete_single">Dzēst ziņu</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Nav</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Multivides šifrēšana</string>
+    <string name="media_encryption_mandatory_title">Pieprasīt šifrēšanu</string>
+    <string name="media_encryption_mandatory_subtitle">Noraidīt zvanu, ja otra puse neatbalsta šifrēšanu</string>
+    <string name="video">Video</string>
+    <string name="switch_camera">Kamera</string>
+    <string name="answer_with_video">Atbildēt ar video</string>
+    <string name="video_upgrade_request">Ienākošs video pieprasījums</string>
+    <string name="zrtp_sas_banner">ZRTP kods: %1$s</string>
+    <string name="zrtp_verify_action">Pārbaudīt</string>
+    <string name="zrtp_dialog_title">Pārbaudīt ZRTP šifrēšanu</string>
+    <string name="zrtp_dialog_body">Salīdziniet šo drošības kodu skaļi ar sarunu biedru. Ja tas sakrīt, zvans ir pilnībā šifrēts.</string>
+    <string name="zrtp_verify_confirm">Kods sakrīt</string>
+    <string name="zrtp_verify_reject">Nesakrīt</string>
 </resources>

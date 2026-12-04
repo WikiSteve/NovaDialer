@@ -248,4 +248,23 @@
     <string name="messages_copy">Copiar mensaje</string>
     <string name="messages_copied">Copiado al portapapeles</string>
     <string name="messages_delete_single">Eliminar mensaje</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Ninguno</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Cifrado de medios</string>
+    <string name="media_encryption_mandatory_title">Exigir cifrado</string>
+    <string name="media_encryption_mandatory_subtitle">Rechazar la llamada si el otro extremo no admite cifrado</string>
+    <string name="video">Video</string>
+    <string name="switch_camera">Cámara</string>
+    <string name="answer_with_video">Responder con video</string>
+    <string name="video_upgrade_request">Solicitud de videollamada</string>
+    <string name="zrtp_sas_banner">Código ZRTP: %1$s</string>
+    <string name="zrtp_verify_action">Verificar</string>
+    <string name="zrtp_dialog_title">Verificar cifrado ZRTP</string>
+    <string name="zrtp_dialog_body">Compare este código en voz alta con la otra persona. Si coincide, la llamada está cifrada de extremo a extremo.</string>
+    <string name="zrtp_verify_confirm">El código coincide</string>
+    <string name="zrtp_verify_reject">No coincide</string>
 </resources>

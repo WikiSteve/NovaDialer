@@ -248,4 +248,23 @@
     <string name="messages_copy">Kopioi viesti</string>
     <string name="messages_copied">Kopioitu leikepöydälle</string>
     <string name="messages_delete_single">Poista viesti</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Ei mitään</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Median salaus</string>
+    <string name="media_encryption_mandatory_title">Vaadi salaus</string>
+    <string name="media_encryption_mandatory_subtitle">Hylkää puhelu, jos vastapuoli ei tue salausta</string>
+    <string name="video">Video</string>
+    <string name="switch_camera">Kamera</string>
+    <string name="answer_with_video">Vastaa videolla</string>
+    <string name="video_upgrade_request">Saapuva videopyyntö</string>
+    <string name="zrtp_sas_banner">ZRTP-koodi: %1$s</string>
+    <string name="zrtp_verify_action">Vahvista</string>
+    <string name="zrtp_dialog_title">Vahvista ZRTP-salaus</string>
+    <string name="zrtp_dialog_body">Vertaa tätä turvakoodia ääneen vastapuolen kanssa. Jos se täsmää, puhelu on päästä päähän salattu.</string>
+    <string name="zrtp_verify_confirm">Koodi täsmää</string>
+    <string name="zrtp_verify_reject">Ei täsmää</string>
 </resources>

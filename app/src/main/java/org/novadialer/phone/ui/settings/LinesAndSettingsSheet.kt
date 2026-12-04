@@ -101,6 +101,7 @@ import org.novadialer.phone.model.ProviderPreset
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SimLineDescriptor
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.ThemeMode
 import org.novadialer.phone.network.EmbeddedTailscaleState
@@ -549,6 +550,20 @@ fun LinesAndSettingsSheet(
                                                 text = if (acc.useEmbeddedTailscale) "tsnet" else "Tailnet",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    if (acc.mediaEncryption != SipMediaEncryption.NONE) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primaryContainer
+                                        ) {
+                                            Text(
+                                                text = acc.mediaEncryption.shortLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                             )
                                         }
@@ -1223,6 +1238,8 @@ private fun SipAccountEditorDialog(
     var authUsername by remember { mutableStateOf(existing?.authUsername ?: "") }
     var outboundProxy by remember { mutableStateOf(existing?.outboundProxy ?: "") }
     var useEmbeddedTailscale by remember { mutableStateOf(existing?.useEmbeddedTailscale ?: false) }
+    var mediaEncryption by remember { mutableStateOf(existing?.mediaEncryption ?: SipMediaEncryption.NONE) }
+    var mediaEncryptionMandatory by remember { mutableStateOf(existing?.mediaEncryptionMandatory ?: false) }
     var showPassword by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -1331,6 +1348,33 @@ private fun SipAccountEditorDialog(
                     }
                 }
 
+                Text(stringResource(R.string.media_encryption_label), style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SipMediaEncryption.entries.forEach { enc ->
+                        FilterChip(
+                            selected = mediaEncryption == enc,
+                            onClick = {
+                                mediaEncryption = enc
+                                if (enc == SipMediaEncryption.NONE) {
+                                    mediaEncryptionMandatory = false
+                                }
+                            },
+                            label = { Text(stringResource(enc.labelRes)) }
+                        )
+                    }
+                }
+                if (mediaEncryption != SipMediaEncryption.NONE) {
+                    SettingSwitchRow(
+                        title = stringResource(R.string.media_encryption_mandatory_title),
+                        subtitle = stringResource(R.string.media_encryption_mandatory_subtitle),
+                        checked = mediaEncryptionMandatory,
+                        onCheckedChange = { mediaEncryptionMandatory = it }
+                    )
+                }
+
                 OutlinedTextField(
                     value = authUsername,
                     onValueChange = { authUsername = it },
@@ -1374,7 +1418,9 @@ private fun SipAccountEditorDialog(
                         outboundProxy = outboundProxy.trim(),
                         transport = transport,
                         preset = preset,
-                        useEmbeddedTailscale = useEmbeddedTailscale
+                        useEmbeddedTailscale = useEmbeddedTailscale,
+                        mediaEncryption = mediaEncryption,
+                        mediaEncryptionMandatory = mediaEncryptionMandatory && mediaEncryption != SipMediaEncryption.NONE
                     )
                     onSave(acc)
                 }

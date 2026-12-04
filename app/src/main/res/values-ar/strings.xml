@@ -248,4 +248,23 @@
     <string name="messages_copy">نسخ الرسالة</string>
     <string name="messages_copied">تم النسخ إلى الحافظة</string>
     <string name="messages_delete_single">حذف الرسالة</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">بلا</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">تشفير الوسائط</string>
+    <string name="media_encryption_mandatory_title">فرض التشفير</string>
+    <string name="media_encryption_mandatory_subtitle">رفض المكالمة إذا لم يدعم الطرف الآخر التشفير</string>
+    <string name="video">فيديو</string>
+    <string name="switch_camera">الكاميرا</string>
+    <string name="answer_with_video">الرد بالفيديو</string>
+    <string name="video_upgrade_request">طلب مكالمة فيديو</string>
+    <string name="zrtp_sas_banner">رمز ZRTP: %1$s</string>
+    <string name="zrtp_verify_action">تحقق</string>
+    <string name="zrtp_dialog_title">التحقق من تشفير ZRTP</string>
+    <string name="zrtp_dialog_body">قارن هذا الرمز بصوت عالٍ مع الطرف الآخر. إذا تطابق، فمكالمتك مشفرة بالكامل.</string>
+    <string name="zrtp_verify_confirm">الرمز مطابق</string>
+    <string name="zrtp_verify_reject">غير مطابق</string>
 </resources>

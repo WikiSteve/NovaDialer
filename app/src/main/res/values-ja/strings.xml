@@ -248,4 +248,23 @@
     <string name="messages_copy">メッセージをコピー</string>
     <string name="messages_copied">コピーしました</string>
     <string name="messages_delete_single">メッセージを削除</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">なし</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">メディア暗号化</string>
+    <string name="media_encryption_mandatory_title">暗号化を必須にする</string>
+    <string name="media_encryption_mandatory_subtitle">相手が暗号化に対応していない場合は通話を拒否する</string>
+    <string name="video">ビデオ</string>
+    <string name="switch_camera">切替</string>
+    <string name="answer_with_video">ビデオで応答</string>
+    <string name="video_upgrade_request">ビデオ通話のリクエスト</string>
+    <string name="zrtp_sas_banner">ZRTPコード: %1$s</string>
+    <string name="zrtp_verify_action">確認</string>
+    <string name="zrtp_dialog_title">ZRTP暗号化の確認</string>
+    <string name="zrtp_dialog_body">このセキュリティコードを相手と声に出して照合してください。一致すればエンドツーエンドで暗号化されています。</string>
+    <string name="zrtp_verify_confirm">一致する</string>
+    <string name="zrtp_verify_reject">一致しない</string>
 </resources>

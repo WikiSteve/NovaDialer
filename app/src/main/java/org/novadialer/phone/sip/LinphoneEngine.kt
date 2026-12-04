@@ -12,6 +12,8 @@ import org.linphone.core.ChatRoom
 import org.linphone.core.Core
 import org.linphone.core.CoreListenerStub
 import org.linphone.core.Factory
+import org.linphone.core.MediaDirection
+import org.linphone.core.MediaEncryption
 import org.linphone.core.PayloadType
 import org.linphone.core.Reason
 import org.novadialer.phone.model.AccountStatus
@@ -20,6 +22,7 @@ import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.VoipMessageStatus
 import org.novadialer.phone.network.TailscaleMonitor
@@ -29,11 +32,30 @@ import org.linphone.core.RegistrationState as LinRegState
 
 interface VoipEngineListener {
     fun onRegistrationChanged(status: AccountStatus)
-    fun onIncomingCall(callKey: String, accountId: String, number: String, name: String)
+    fun onIncomingCall(
+        callKey: String,
+        accountId: String,
+        number: String,
+        name: String,
+        hasVideoOffer: Boolean = false
+    )
     fun onCallRinging(callKey: String, earlyMedia: Boolean)
     fun onCallConnected(callKey: String, codecName: String)
     fun onCallEnded(callKey: String, reason: String)
     fun onRemoteHoldChanged(callKey: String, onHold: Boolean)
+    fun onCallEncryptionChanged(
+        callKey: String,
+        encryption: SipMediaEncryption,
+        verified: Boolean,
+        sasToken: String
+    ) = Unit
+    fun onCallVideoStateChanged(
+        callKey: String,
+        localVideoEnabled: Boolean,
+        remoteVideoEnabled: Boolean,
+        incomingVideoOffer: Boolean,
+        canSwitchCamera: Boolean
+    ) = Unit
     fun onAudioDevicesChanged()
     fun onSipLog(line: String)
     fun onSipMessageReceived(
@@ -96,6 +118,16 @@ class LinphoneEngine(
             handleCallState(call, state, message)
         }
 
+        override fun onCallEncryptionChanged(
+            core: Core,
+            call: Call,
+            mediaEncryptionEnabled: Boolean,
+            authenticationToken: String?
+        ) {
+            val key = keyOf(call) ?: return
+            emitEncryptionState(key, call, authenticationToken)
+        }
+
         override fun onAudioDevicesListUpdated(core: Core) {
             listener.onAudioDevicesChanged()
         }
@@ -111,11 +143,21 @@ class LinphoneEngine(
 
     init {
         factory.setDebugMode(false, "NovaDialer")
+        val nativeLibDir = context.applicationContext.applicationInfo?.nativeLibraryDir
+        if (!nativeLibDir.isNullOrBlank()) {
+            runCatching { factory.mspluginsDir = nativeLibDir }
+        }
         core = factory.createCore(null, null, context.applicationContext)
         core.setUserAgent("NovaDialer", "1.0")
         core.setIpv6Enabled(false)
-        core.setVideoCaptureEnabled(false)
-        core.setVideoDisplayEnabled(false)
+        core.setVideoCaptureEnabled(true)
+        core.setVideoDisplayEnabled(true)
+        core.videoActivationPolicy?.let { policy ->
+            policy.automaticallyInitiate = false
+            policy.automaticallyAccept = false
+            core.videoActivationPolicy = policy
+        }
+        selectPreferredFrontCamera()
         core.setKeepAliveEnabled(true)
         core.setNativeRingingEnabled(false)
         core.setPushNotificationEnabled(false)
@@ -136,7 +178,14 @@ class LinphoneEngine(
 
         core.addListener(coreListener)
         core.start()
-        log("Linphone core started")
+        val videoTypes = runCatching { core.videoPayloadTypes }.getOrDefault(emptyArray())
+        if (videoTypes.isNotEmpty() && videoTypes.none { it.enabled() }) {
+            (videoTypes.firstOrNull { it.mimeType.equals("VP8", ignoreCase = true) } ?: videoTypes.first())
+                .enable(true)
+        }
+        val loadedCodecs = getAudioCodecs().joinToString(", ") { "${it.mimeType}/${it.clockRate}" }
+        val loadedVideo = videoTypes.filter { it.enabled() }.joinToString(", ") { it.mimeType }
+        log("Linphone core started (audio: $loadedCodecs | video: $loadedVideo)")
     }
 
     // ---------------------------------------------------------------- Audio Codecs
@@ -401,7 +450,11 @@ class LinphoneEngine(
         val domain = acc.domain.trim()
         val user = acc.cleanUser
         val serverUri = if (embeddedRelayPort != null && embeddedRelayPort > 0) {
-            val relayTransport = if (acc.transport == SipTransport.TCP) "tcp" else "udp"
+            val relayTransport = when (acc.transport) {
+                SipTransport.TCP -> "tcp"
+                SipTransport.TLS -> "tls"
+                SipTransport.UDP -> "udp"
+            }
             "sip:127.0.0.1:$embeddedRelayPort;transport=$relayTransport"
         } else {
             serverUriOf(acc)
@@ -449,6 +502,9 @@ class LinphoneEngine(
         accounts[acc.id] = linAccount
         accountMeta[acc.id] = acc
         signatures[acc.id] = sig
+        if (accounts.size == 1) {
+            applyCoreEncryption(acc)
+        }
 
         if (embeddedRelayPort != null && embeddedRelayPort > 0) {
             log("[${acc.effectiveLabel}] REGISTER via tsnet ($serverUri -> $domain:${acc.port})")
@@ -540,7 +596,7 @@ class LinphoneEngine(
     // ---------------------------------------------------------------- Calls
 
     /** Strictly requires the exact requested accountId to exist in Linphone Core. Never falls back. */
-    fun makeCall(accountId: String, target: String): String? {
+    fun makeCall(accountId: String, target: String, withVideo: Boolean = false): String? {
         val meta = accountMeta[accountId]
         val linAccount = accounts[accountId]
         if (meta == null || linAccount == null) {
@@ -553,13 +609,16 @@ class LinphoneEngine(
             log("Call failed: invalid address $uri")
             return null
         }
+        applyCoreEncryption(meta)
         val params = core.createCallParams(null)
         if (params == null) {
             log("Call failed: cannot create call params")
             return null
         }
         params.setAccount(linAccount)
-        params.setVideoEnabled(false)
+        params.mediaEncryption = toLinphoneEncryption(meta.mediaEncryption)
+        params.isVideoEnabled = withVideo
+        params.videoDirection = if (withVideo) MediaDirection.SendRecv else MediaDirection.Inactive
 
         val call = core.inviteAddressWithParams(address, params)
         if (call == null) {
@@ -568,7 +627,9 @@ class LinphoneEngine(
         }
         val key = UUID.randomUUID().toString()
         calls[key] = call
-        log("[${meta.effectiveLabel}] INVITE $uri")
+        val modeTag = if (withVideo) "VIDEO " else ""
+        val encTag = if (meta.mediaEncryption != SipMediaEncryption.NONE) " [${meta.mediaEncryption.shortLabel}]" else ""
+        log("[${meta.effectiveLabel}] ${modeTag}INVITE $uri$encTag")
 
         val st = call.state
         if (st == Call.State.Error || st == Call.State.End || st == Call.State.Released) {
@@ -577,7 +638,7 @@ class LinphoneEngine(
         return key
     }
 
-    fun answer(key: String) {
+    fun answer(key: String, withVideo: Boolean = false) {
         val call = calls[key] ?: run {
             log("Answer failed: call $key not found")
             return
@@ -588,11 +649,19 @@ class LinphoneEngine(
             return
         }
         runCatching {
+            val accId = accountIdForIncoming(call)
+            accountMeta[accId]?.let { applyCoreEncryption(it) }
             val params = core.createCallParams(call)
             if (params != null) {
-                params.setAudioEnabled(true)
-                params.setVideoEnabled(false)
-                log("Accepting SIP call (state=${st.name})")
+                params.isAudioEnabled = true
+                params.isVideoEnabled = withVideo
+                params.videoDirection = if (withVideo) MediaDirection.SendRecv else MediaDirection.Inactive
+                accountMeta[accId]?.let { meta ->
+                    if (meta.mediaEncryption != SipMediaEncryption.NONE) {
+                        params.mediaEncryption = toLinphoneEncryption(meta.mediaEncryption)
+                    }
+                }
+                log("Accepting SIP call (state=${st.name}, video=$withVideo)")
                 call.acceptWithParams(params)
             } else {
                 call.accept()
@@ -600,6 +669,143 @@ class LinphoneEngine(
         }.onFailure { err ->
             log("Answer error: ${err.javaClass.simpleName}: ${err.message}")
         }
+    }
+
+    // ---------------------------------------------------------------- Video & Encryption Controls
+
+    fun setVideoWindows(remoteView: Any?, previewView: Any?) {
+        runCatching {
+            core.nativeVideoWindowId = remoteView
+            core.nativePreviewWindowId = previewView
+        }
+    }
+
+    fun setVideoEnabled(key: String, enabled: Boolean) {
+        val call = calls[key] ?: return
+        runCatching {
+            val params = core.createCallParams(call) ?: return
+            val remoteHasVideo = call.remoteParams?.isVideoEnabled == true
+            params.isVideoEnabled = enabled || remoteHasVideo
+            params.videoDirection = when {
+                enabled -> MediaDirection.SendRecv
+                remoteHasVideo -> MediaDirection.RecvOnly
+                else -> MediaDirection.Inactive
+            }
+            call.isCameraEnabled = enabled
+            call.update(params)
+            log("Video ${if (enabled) "enabled" else "disabled"} (re-INVITE)")
+            emitVideoState(key, call, incomingVideoOffer = false)
+        }.onFailure { err ->
+            log("Video toggle error: ${err.javaClass.simpleName}: ${err.message}")
+        }
+    }
+
+    fun respondToRemoteVideoUpgrade(key: String, accept: Boolean) {
+        val call = calls[key] ?: return
+        runCatching {
+            val params = core.createCallParams(call) ?: return
+            params.isVideoEnabled = accept
+            params.videoDirection = if (accept) MediaDirection.SendRecv else MediaDirection.Inactive
+            call.isCameraEnabled = accept
+            call.acceptUpdate(params)
+            log("Remote video upgrade ${if (accept) "accepted" else "declined"}")
+            emitVideoState(key, call, incomingVideoOffer = false)
+        }.onFailure { err ->
+            log("Video upgrade response error: ${err.javaClass.simpleName}: ${err.message}")
+        }
+    }
+
+    fun switchCamera(): Boolean {
+        val cameras = realCameraDevices()
+        if (cameras.size < 2) return false
+        val current = core.videoDevice
+        val idx = cameras.indexOf(current)
+        val next = cameras[(idx + 1) % cameras.size]
+        return runCatching {
+            core.videoDevice = next
+            log("Camera switched -> $next")
+            true
+        }.getOrDefault(false)
+    }
+
+    fun canSwitchCamera(): Boolean = realCameraDevices().size >= 2
+
+    fun verifyZrtpSas(key: String, verified: Boolean) {
+        val call = calls[key] ?: return
+        runCatching {
+            call.authenticationTokenVerified = verified
+            log("ZRTP SAS ${if (verified) "verified" else "rejected"}")
+            emitEncryptionState(key, call, call.authenticationToken)
+        }
+    }
+
+    private fun realCameraDevices(): List<String> =
+        runCatching { core.videoDevicesList.toList() }
+            .getOrDefault(emptyList())
+            .filter { !it.contains("StaticImage", ignoreCase = true) }
+
+    private fun selectPreferredFrontCamera() {
+        val cameras = realCameraDevices()
+        val front = cameras.firstOrNull {
+            it.contains("front", ignoreCase = true) || it.contains("facing=1", ignoreCase = true)
+        } ?: cameras.firstOrNull()
+        if (front != null) {
+            runCatching { core.videoDevice = front }
+        }
+    }
+
+    private fun applyCoreEncryption(acc: SipAccount) {
+        runCatching {
+            core.mediaEncryption = toLinphoneEncryption(acc.mediaEncryption)
+            core.isMediaEncryptionMandatory =
+                acc.mediaEncryption != SipMediaEncryption.NONE && acc.mediaEncryptionMandatory
+        }
+    }
+
+    private fun toLinphoneEncryption(enc: SipMediaEncryption): MediaEncryption = when (enc) {
+        SipMediaEncryption.NONE -> MediaEncryption.None
+        SipMediaEncryption.SRTP -> MediaEncryption.SRTP
+        SipMediaEncryption.DTLS -> MediaEncryption.DTLS
+        SipMediaEncryption.ZRTP -> MediaEncryption.ZRTP
+    }
+
+    private fun fromLinphoneEncryption(enc: MediaEncryption?): SipMediaEncryption = when (enc) {
+        MediaEncryption.SRTP -> SipMediaEncryption.SRTP
+        MediaEncryption.DTLS -> SipMediaEncryption.DTLS
+        MediaEncryption.ZRTP -> SipMediaEncryption.ZRTP
+        else -> SipMediaEncryption.NONE
+    }
+
+    private fun emitEncryptionState(key: String, call: Call, tokenOverride: String? = null) {
+        val enc = fromLinphoneEncryption(call.currentParams?.mediaEncryption)
+        val sas = (tokenOverride ?: call.authenticationToken).orEmpty()
+        val verified = when (enc) {
+            SipMediaEncryption.ZRTP -> runCatching { call.authenticationTokenVerified }.getOrDefault(false)
+            SipMediaEncryption.SRTP, SipMediaEncryption.DTLS -> true
+            SipMediaEncryption.NONE -> false
+        }
+        if (enc != SipMediaEncryption.NONE) {
+            log("Media encryption active: ${enc.shortLabel}${if (sas.isNotBlank()) " (SAS $sas)" else ""}")
+        }
+        listener.onCallEncryptionChanged(key, enc, verified, sas)
+    }
+
+    private fun emitVideoState(key: String, call: Call, incomingVideoOffer: Boolean) {
+        val currentParams = call.currentParams
+        val videoEnabled = currentParams?.isVideoEnabled == true
+        val dir = currentParams?.videoDirection
+        val localActive = videoEnabled &&
+            (dir == MediaDirection.SendRecv || dir == MediaDirection.SendOnly) &&
+            runCatching { call.isCameraEnabled }.getOrDefault(true)
+        val remoteActive = videoEnabled &&
+            (dir == MediaDirection.SendRecv || dir == MediaDirection.RecvOnly)
+        listener.onCallVideoStateChanged(
+            callKey = key,
+            localVideoEnabled = localActive,
+            remoteVideoEnabled = remoteActive,
+            incomingVideoOffer = incomingVideoOffer,
+            canSwitchCamera = canSwitchCamera()
+        )
     }
 
     fun decline(key: String, busy: Boolean = false) {
@@ -663,8 +869,9 @@ class LinphoneEngine(
                 val number = remote?.username.orEmpty()
                 val name = remote?.displayName.orEmpty().ifBlank { number }
                 val accountId = accountIdForIncoming(call)
-                log("<- INVITE from $number")
-                listener.onIncomingCall(key, accountId, number, name)
+                val hasVideo = call.remoteParams?.isVideoEnabled == true
+                log("<- ${if (hasVideo) "VIDEO " else ""}INVITE from $number")
+                listener.onIncomingCall(key, accountId, number, name, hasVideoOffer = hasVideo)
             }
 
             Call.State.OutgoingRinging -> {
@@ -678,11 +885,36 @@ class LinphoneEngine(
             Call.State.Connected, Call.State.StreamsRunning -> {
                 val key = keyOf(call) ?: return
                 if (connectedKeys.add(key)) {
-                    val codec = call.currentParams?.usedAudioPayloadType?.mimeType ?: "SIP"
-                    log("SIP connected ($codec)")
-                    listener.onCallConnected(key, codec)
+                    val audioCodec = call.currentParams?.usedAudioPayloadType?.mimeType ?: "SIP"
+                    val videoCodec = call.currentParams?.usedVideoPayloadType?.mimeType
+                    val badge = if (call.currentParams?.isVideoEnabled == true && !videoCodec.isNullOrBlank()) {
+                        "$audioCodec / $videoCodec"
+                    } else {
+                        audioCodec
+                    }
+                    log("SIP connected ($badge)")
+                    listener.onCallConnected(key, badge)
                 } else if (remoteHeldKeys.remove(key)) {
                     listener.onRemoteHoldChanged(key, false)
+                }
+                emitEncryptionState(key, call)
+                emitVideoState(key, call, incomingVideoOffer = false)
+            }
+
+            Call.State.UpdatedByRemote -> {
+                val key = keyOf(call) ?: return
+                val remoteWantsVideo = call.remoteParams?.isVideoEnabled == true
+                val localHasVideo = call.currentParams?.isVideoEnabled == true
+                if (remoteWantsVideo && !localHasVideo) {
+                    runCatching { call.deferUpdate() }
+                    log("Remote peer requested video upgrade")
+                    emitVideoState(key, call, incomingVideoOffer = true)
+                } else {
+                    runCatching {
+                        val params = core.createCallParams(call)
+                        if (params != null) call.acceptUpdate(params)
+                    }
+                    emitVideoState(key, call, incomingVideoOffer = false)
                 }
             }
 
@@ -788,7 +1020,8 @@ class LinphoneEngine(
     private fun signatureOf(acc: SipAccount, embeddedRelayPort: Int? = null): String = listOf(
         acc.cleanUser, acc.authUsername.trim(), acc.password, acc.domain.trim(), acc.port,
         acc.outboundProxy.trim(), acc.transport.name, acc.displayName, acc.registerExpirySec,
-        acc.useEmbeddedTailscale, embeddedRelayPort ?: 0
+        acc.useEmbeddedTailscale, acc.mediaEncryption.name, acc.mediaEncryptionMandatory,
+        embeddedRelayPort ?: 0
     ).joinToString("|")
 
     private fun isLocalAddress(host: String): Boolean {

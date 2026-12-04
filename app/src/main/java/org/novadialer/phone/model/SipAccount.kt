@@ -11,6 +11,13 @@ enum class SipTransport(val label: String, val defaultPort: Int) {
     TLS("TLS", 5061)
 }
 
+enum class SipMediaEncryption(@StringRes val labelRes: Int, val shortLabel: String) {
+    NONE(R.string.enc_none, ""),
+    SRTP(R.string.enc_srtp, "SRTP"),
+    DTLS(R.string.enc_dtls, "DTLS"),
+    ZRTP(R.string.enc_zrtp, "ZRTP")
+}
+
 /**
  * Curated global catalog of popular VoIP / SIP providers across regions.
  * Brand names are universal proper nouns; LOCAL_PBX and CUSTOM use localized string resources.
@@ -174,6 +181,8 @@ data class SipAccount(
     val preset: ProviderPreset = ProviderPreset.CUSTOM,
     val enabled: Boolean = true,
     val useEmbeddedTailscale: Boolean = false,
+    val mediaEncryption: SipMediaEncryption = SipMediaEncryption.NONE,
+    val mediaEncryptionMandatory: Boolean = false,
     val registerExpirySec: Int = 180,
     val keepAliveIntervalSec: Int = 25
 ) {

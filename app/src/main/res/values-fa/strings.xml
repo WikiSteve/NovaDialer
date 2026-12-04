@@ -248,4 +248,23 @@
     <string name="messages_copy">کپی پیام</string>
     <string name="messages_copied">در کلیپ‌بورد کپی شد</string>
     <string name="messages_delete_single">حذف پیام</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">هیچ‌کدام</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">رمزنگاری رسانه</string>
+    <string name="media_encryption_mandatory_title">الزام رمزنگاری</string>
+    <string name="media_encryption_mandatory_subtitle">رد تماس در صورت پشتیبانی نکردن طرف مقابل از رمزنگاری</string>
+    <string name="video">ویدیو</string>
+    <string name="switch_camera">دوربین</string>
+    <string name="answer_with_video">پاسخ با ویدیو</string>
+    <string name="video_upgrade_request">درخواست تماس تصویری</string>
+    <string name="zrtp_sas_banner">کد ZRTP: %1$s</string>
+    <string name="zrtp_verify_action">تایید</string>
+    <string name="zrtp_dialog_title">تایید رمزنگاری ZRTP</string>
+    <string name="zrtp_dialog_body">این کد امنیتی را با صدای بلند با طرف مقابل مقایسه کنید. در صورت تطابق، تماس شما سرتاسر رمزنگاری شده است.</string>
+    <string name="zrtp_verify_confirm">کد مطابقت دارد</string>
+    <string name="zrtp_verify_reject">عدم تطابق</string>
 </resources>

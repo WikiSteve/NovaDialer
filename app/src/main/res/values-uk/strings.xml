@@ -248,4 +248,23 @@
     <string name="messages_copy">Копіювати повідомлення</string>
     <string name="messages_copied">Скопійовано</string>
     <string name="messages_delete_single">Видалити повідомлення</string>
+
+    <!-- Video & Media Encryption -->
+    <string name="enc_none">Немає</string>
+    <string name="enc_srtp">SRTP</string>
+    <string name="enc_dtls">DTLS-SRTP</string>
+    <string name="enc_zrtp">ZRTP (E2E)</string>
+    <string name="media_encryption_label">Шифрування медіа</string>
+    <string name="media_encryption_mandatory_title">Вимагати шифрування</string>
+    <string name="media_encryption_mandatory_subtitle">Відхиляти дзвінок, якщо співрозмовник не підтримує шифрування</string>
+    <string name="video">Відео</string>
+    <string name="switch_camera">Камера</string>
+    <string name="answer_with_video">Відповісти з відео</string>
+    <string name="video_upgrade_request">Запит на відеодзвінок</string>
+    <string name="zrtp_sas_banner">Код ZRTP: %1$s</string>
+    <string name="zrtp_verify_action">Перевірити</string>
+    <string name="zrtp_dialog_title">Перевірка шифрування ZRTP</string>
+    <string name="zrtp_dialog_body">Звірте цей код вголос зі співрозмовником. Якщо він збігається, дзвінок захищено наскрізним шифруванням.</string>
+    <string name="zrtp_verify_confirm">Код збігається</string>
+    <string name="zrtp_verify_reject">Не збігається</string>
 </resources>
