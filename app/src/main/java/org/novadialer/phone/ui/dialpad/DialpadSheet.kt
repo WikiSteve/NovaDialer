@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.SimCard
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +68,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -133,8 +135,13 @@ fun DialpadSheet(
     emergencyDetector: EmergencyNumberDetector,
     contacts: List<DeviceContact>,
     onSelectLine: (CallLineId) -> Unit,
-    onCall: (number: String, lineId: CallLineId?, displayName: String) -> Unit,
-    onAskLine: (number: String, displayName: String, filterKind: LineTransportKind?) -> Unit = { _, _, _ -> },
+    onCall: (number: String, lineId: CallLineId?, displayName: String, withVideo: Boolean) -> Unit,
+    onAskLine: (
+        number: String,
+        displayName: String,
+        filterKind: LineTransportKind?,
+        withVideo: Boolean
+    ) -> Unit = { _, _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -568,13 +575,13 @@ fun DialpadSheet(
                                     if (trimmed.isNotEmpty()) {
                                         val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
                                         when {
-                                            selectedSip != null -> onCall(trimmed, selectedSip.id, matchedName)
+                                            selectedSip != null -> onCall(trimmed, selectedSip.id, matchedName, false)
                                             enabledSips.size == 1 && SipTarget.looksLikeSipTarget(trimmed) ->
-                                                onCall(trimmed, enabledSips.first().id, matchedName)
+                                                onCall(trimmed, enabledSips.first().id, matchedName, false)
                                             SipTarget.looksLikeSipTarget(trimmed) ->
-                                                onAskLine(trimmed, matchedName, LineTransportKind.SIP)
-                                            selectedSim != null -> onCall(trimmed, selectedSim.id, matchedName)
-                                            else -> onAskLine(trimmed, matchedName, null)
+                                                onAskLine(trimmed, matchedName, LineTransportKind.SIP, false)
+                                            selectedSim != null -> onCall(trimmed, selectedSim.id, matchedName, false)
+                                            else -> onAskLine(trimmed, matchedName, null, false)
                                         }
                                     }
                                 }
@@ -910,15 +917,25 @@ fun DialpadSheet(
                     selectedSim != null && listTapBehavior != ListTapBehavior.ALWAYS_ASK -> selectedSim.effectiveLabel
                     else -> stringResource(R.string.call_via_sim)
                 }
-                val sipBtnLabel = when {
-                    enabledSips.size == 1 -> enabledSips.first().effectiveLabel
-                    selectedSip != null && listTapBehavior != ListTapBehavior.ALWAYS_ASK -> selectedSip.effectiveLabel
-                    else -> stringResource(R.string.call_via_sip)
+
+                val sipCallHandler: (Boolean) -> Unit = { withVideo ->
+                    val trimmed = number.trim()
+                    if (trimmed.isNotEmpty()) {
+                        val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                        when {
+                            enabledSips.size == 1 ->
+                                onCall(trimmed, enabledSips.first().id, matchedName, withVideo)
+                            selectedSip != null && (listTapBehavior != ListTapBehavior.ALWAYS_ASK || sessionPickedLine) ->
+                                onCall(trimmed, selectedSip.id, matchedName, withVideo)
+                            enabledSips.isNotEmpty() ->
+                                onAskLine(trimmed, matchedName, LineTransportKind.SIP, withVideo)
+                        }
+                    }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
                         onClick = {
@@ -927,18 +944,18 @@ fun DialpadSheet(
                             val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
                             when {
                                 isEmergencyNumber && forceEmergencyViaSim ->
-                                    onCall(trimmed, selectedSim?.id, matchedName)
+                                    onCall(trimmed, selectedSim?.id, matchedName, false)
                                 lines.sims.size == 1 ->
-                                    onCall(trimmed, lines.sims.first().id, matchedName)
+                                    onCall(trimmed, lines.sims.first().id, matchedName, false)
                                 selectedSim != null && (listTapBehavior != ListTapBehavior.ALWAYS_ASK || sessionPickedLine) ->
-                                    onCall(trimmed, selectedSim.id, matchedName)
+                                    onCall(trimmed, selectedSim.id, matchedName, false)
                                 lines.sims.isNotEmpty() ->
-                                    onAskLine(trimmed, matchedName, LineTransportKind.SIM)
+                                    onAskLine(trimmed, matchedName, LineTransportKind.SIM, false)
                             }
                         },
                         enabled = canCallSim,
                         shape = RoundedCornerShape(28.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isEmergencyNumber && forceEmergencyViaSim) Color(0xFFD93025) else Color(0xFF1E8E3E),
                             contentColor = Color.White
@@ -952,7 +969,7 @@ fun DialpadSheet(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = if (isEmergencyNumber && forceEmergencyViaSim) stringResource(R.string.call) else simBtnLabel,
                             style = MaterialTheme.typography.labelLarge,
@@ -962,45 +979,25 @@ fun DialpadSheet(
                         )
                     }
 
-                    Button(
-                        onClick = {
-                            val trimmed = number.trim()
-                            if (trimmed.isEmpty()) return@Button
-                            val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
-                            when {
-                                enabledSips.size == 1 ->
-                                    onCall(trimmed, enabledSips.first().id, matchedName)
-                                selectedSip != null && (listTapBehavior != ListTapBehavior.ALWAYS_ASK || sessionPickedLine) ->
-                                    onCall(trimmed, selectedSip.id, matchedName)
-                                enabledSips.isNotEmpty() ->
-                                    onAskLine(trimmed, matchedName, LineTransportKind.SIP)
-                            }
-                        },
+                    SipCallActionButton(
+                        label = stringResource(R.string.audio),
+                        icon = Icons.Rounded.Call,
                         enabled = canCallSip,
-                        shape = RoundedCornerShape(28.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
+                        onClick = { sipCallHandler(false) },
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AlternateEmail,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = sipBtnLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    )
+
+                    SipCallActionButton(
+                        label = stringResource(R.string.video),
+                        icon = Icons.Rounded.Videocam,
+                        enabled = canCallSip,
+                        onClick = { sipCallHandler(true) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                    )
                 }
             } else {
                 // Single Call Button — respects "Always ask which line to use" unless user picked a line this session
@@ -1038,18 +1035,76 @@ fun DialpadSheet(
                             askOnDial -> onAskLine(
                                 trimmed,
                                 matchedName,
-                                if (isSipLikeInput) LineTransportKind.SIP else null
+                                if (isSipLikeInput) LineTransportKind.SIP else null,
+                                false
                             )
                             !hasValidSelectedLine && !(isEmergencyNumber && forceEmergencyViaSim) -> {
                                 lineMenuSipOnly = isSipLikeInput
                                 showLineMenu = true
                             }
-                            else -> onCall(trimmed, selectedLineId, matchedName)
+                            else -> onCall(trimmed, selectedLineId, matchedName, false)
                         }
                     }
                 }
 
-                if (skin == DialpadSkin.MINIMAL_FLAT || skin == DialpadSkin.CLASSIC_CIRCLES) {
+                val placeSelectedSipCall: (Boolean) -> Unit = { withVideo ->
+                    val trimmed = number.trim()
+                    if (trimmed.isNotEmpty()) {
+                        val matchedName = quickMatches.firstOrNull { it.number == trimmed }?.name ?: trimmed
+                        when {
+                            askOnDial ->
+                                onAskLine(trimmed, matchedName, LineTransportKind.SIP, withVideo)
+                            selectedSip != null ->
+                                onCall(trimmed, selectedSip.id, matchedName, withVideo)
+                        }
+                    }
+                }
+
+                // An explicitly selected SIP account gets dedicated Audio and Video call buttons
+                val showSipAudioVideoButtons = selectedSip != null && !isEmergencyNumber
+
+                if (showSipAudioVideoButtons) {
+                    if (skin == DialpadSkin.MINIMAL_FLAT || skin == DialpadSkin.CLASSIC_CIRCLES) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            SipCircleActionButton(
+                                icon = Icons.Rounded.Call,
+                                contentDescription = stringResource(R.string.audio),
+                                enabled = number.isNotBlank(),
+                                onClick = { placeSelectedSipCall(false) }
+                            )
+                            SipCircleActionButton(
+                                icon = Icons.Rounded.Videocam,
+                                contentDescription = stringResource(R.string.video),
+                                enabled = number.isNotBlank(),
+                                onClick = { placeSelectedSipCall(true) }
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(0.92f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SipCallActionButton(
+                                label = stringResource(R.string.audio),
+                                icon = Icons.Rounded.Call,
+                                enabled = number.isNotBlank(),
+                                onClick = { placeSelectedSipCall(false) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp)
+                            )
+                            SipCallActionButton(
+                                label = stringResource(R.string.video),
+                                icon = Icons.Rounded.Videocam,
+                                enabled = number.isNotBlank(),
+                                onClick = { placeSelectedSipCall(true) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(56.dp)
+                            )
+                        }
+                    }
+                } else if (skin == DialpadSkin.MINIMAL_FLAT || skin == DialpadSkin.CLASSIC_CIRCLES) {
                     // Clean floating circular Call button (OxygenOS / Classic look)
                     Button(
                         onClick = attemptSingleCall,
@@ -1110,6 +1165,69 @@ fun DialpadSheet(
                 }
             }
         }
+    }
+}
+
+/** Pill-shaped SIP call action (Audio / Video) used in the dialer's call button row. */
+@Composable
+private fun SipCallActionButton(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(28.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        modifier = modifier
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Circular SIP call action used by the minimal / classic dialer skins. */
+@Composable
+private fun SipCircleActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        contentPadding = PaddingValues(0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        modifier = Modifier.size(62.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(28.dp)
+        )
     }
 }
 
