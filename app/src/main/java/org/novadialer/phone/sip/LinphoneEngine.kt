@@ -3,6 +3,7 @@ package org.novadialer.phone.sip
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import org.linphone.core.Account
 import org.linphone.core.AudioDevice
 import org.linphone.core.Call
@@ -16,6 +17,7 @@ import org.linphone.core.MediaDirection
 import org.linphone.core.MediaEncryption
 import org.linphone.core.PayloadType
 import org.linphone.core.Reason
+import org.novadialer.phone.BuildConfig
 import org.novadialer.phone.model.AccountStatus
 import org.novadialer.phone.model.AudioCodecInfo
 import org.novadialer.phone.model.AudioCodecPreference
@@ -859,7 +861,13 @@ class LinphoneEngine(
     }
 
     private fun handleCallState(call: Call, state: Call.State, message: String) {
-        log("SIP state: ${state.name} ${message.ifBlank { "" }}".trim())
+        val detail = runCatching {
+            val dir = if (call.dir == Call.Dir.Incoming) "in" else "out"
+            val key = keyOf(call)?.take(8) ?: "-"
+            val cid = call.callLog?.callId?.takeLast(8) ?: "-"
+            "$dir key=$key cid=$cid"
+        }.getOrDefault("-")
+        log("SIP state: ${state.name} [$detail] ${message.ifBlank { "" }}".trim())
         when (state) {
             Call.State.IncomingReceived, Call.State.IncomingEarlyMedia -> {
                 if (keyOf(call) != null) return
@@ -957,13 +965,24 @@ class LinphoneEngine(
 
     private fun keyOf(call: Call): String? {
         calls.entries.firstOrNull { it.value === call }?.let { return it.key }
+        // Fallback for cases where the SDK hands us a recreated wrapper for the same
+        // logical call. A SIP Call-ID alone is NOT unique: a PBX/proxy can fork the
+        // same INVITE back to this app, so a forked incoming leg shares the Call-ID
+        // with our outgoing call. Matching on Call-ID alone lets the fork's end
+        // (e.g. "SIP 200 Call completed elsewhere") kill the active call's UI.
+        // Require call-id + direction + remote address AND a single unambiguous match.
         val cid = runCatching { call.callLog?.callId }.getOrNull()
-        if (!cid.isNullOrEmpty()) {
-            calls.entries.firstOrNull {
-                runCatching { it.value.callLog?.callId }.getOrNull() == cid
-            }?.let { return it.key }
+        if (cid.isNullOrEmpty()) return null
+        val dir = runCatching { call.dir }.getOrNull()
+        val remote = runCatching { call.remoteAddressAsString }.getOrNull()
+        val candidates = calls.entries.filter { (_, existing) ->
+            runCatching {
+                existing.callLog?.callId == cid &&
+                    existing.dir == dir &&
+                    existing.remoteAddressAsString == remote
+            }.getOrDefault(false)
         }
-        return null
+        return candidates.singleOrNull()?.key
     }
 
     private fun accountIdOf(account: Account): String? {
@@ -1036,10 +1055,12 @@ class LinphoneEngine(
     }
 
     private fun log(line: String) {
+        if (BuildConfig.DEBUG) Log.i(TAG, line)
         listener.onSipLog(line)
     }
 
     companion object {
+        private const val TAG = "NovaDialerSip"
         private const val MAX_AUTO_RECOVERY_ATTEMPTS = 5
         private val RECOVERY_BACKOFF_MS = longArrayOf(3_000L, 6_000L, 12_000L, 20_000L, 30_000L)
     }
