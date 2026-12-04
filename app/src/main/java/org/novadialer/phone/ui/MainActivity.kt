@@ -165,7 +165,8 @@ private data class IncomingIntentEvent(
 private data class PendingLinePick(
     val number: String,
     val displayName: String,
-    val filterKind: LineTransportKind? = null
+    val filterKind: LineTransportKind? = null,
+    val withVideo: Boolean = false
 )
 
 private enum class RecentsFilter {
@@ -315,6 +316,37 @@ private fun NovaDialerMainScreen(
         app.simRepository.refreshSims()
         app.callLogRepository.refreshAll()
     }
+
+    // Camera permission is requested on demand when the user places a SIP video call
+    var pendingCameraAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val action = pendingCameraAction
+        pendingCameraAction = null
+        if (granted) action?.invoke()
+    }
+
+    val placeCallAndCloseDialpad: (String, CallLineId?, String, Boolean) -> Unit =
+        { number, lineId, displayName, withVideo ->
+            val place = {
+                val result = app.callCoordinator.placeCall(
+                    number,
+                    lineId,
+                    displayName,
+                    withVideo = withVideo
+                )
+                if (result is CallPlacementResult.Placed) {
+                    showDialpad = false
+                }
+            }
+            if (withVideo && !hasPermission(context, Manifest.permission.CAMERA)) {
+                pendingCameraAction = place
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            } else {
+                place()
+            }
+        }
 
     LaunchedEffect(incomingEvent) {
         if (incomingEvent != null) {
@@ -873,14 +905,11 @@ private fun NovaDialerMainScreen(
             emergencyDetector = app.callCoordinator.emergencyDetector,
             contacts = deviceContacts,
             onSelectLine = { app.settingsRepository.setSelectedLine(it, markAsUserChosen = true) },
-            onCall = { number, lineId, displayName ->
-                val result = app.callCoordinator.placeCall(number, lineId, displayName)
-                if (result is CallPlacementResult.Placed) {
-                    showDialpad = false
-                }
+            onCall = { number, lineId, displayName, withVideo ->
+                placeCallAndCloseDialpad(number, lineId, displayName, withVideo)
             },
-            onAskLine = { number, displayName, filterKind ->
-                pendingLinePick = PendingLinePick(number, displayName, filterKind)
+            onAskLine = { number, displayName, filterKind, withVideo ->
+                pendingLinePick = PendingLinePick(number, displayName, filterKind, withVideo)
             },
             onDismiss = { showDialpad = false }
         )
@@ -998,10 +1027,12 @@ private fun NovaDialerMainScreen(
             filterKind = pick.filterKind ?: if (SipTarget.looksLikeSipTarget(pick.number)) LineTransportKind.SIP else null,
             onSelectLine = { chosenLine ->
                 pendingLinePick = null
-                val result = app.callCoordinator.placeCall(pick.number, chosenLine, pick.displayName)
-                if (result is CallPlacementResult.Placed) {
-                    showDialpad = false
-                }
+                placeCallAndCloseDialpad(
+                    pick.number,
+                    chosenLine,
+                    pick.displayName,
+                    pick.withVideo
+                )
             },
             onDismiss = { pendingLinePick = null }
         )

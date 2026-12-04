@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.TextureView
 import android.view.WindowManager
@@ -159,6 +160,7 @@ class InCallActivity : ComponentActivity() {
 
             LaunchedEffect(primary) {
                 if (primary == null) {
+                    Log.i("NovaDialerCallUi", "finishing: primaryCall became null")
                     app.callCoordinator.setSipVideoWindows(null, null)
                     releaseProximityLock()
                     finish()
