@@ -2,43 +2,53 @@
 
 # NovaDialer
 
-**Unified SIM (GSM / VoLTE / VoWiFi / CDMA) + SIP VoIP Dialer for Android**
+**Unified SIM (GSM / VoLTE / VoWiFi / CDMA) + Encrypted SIP Audio/Video & Messaging Dialer for Android**
 
+[![Version](https://img.shields.io/badge/Version-1.2.0-blue)](#)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0%20%2B%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Privacy](https://img.shields.io/badge/Telemetry-Zero%20%7C%20No%20GMS-0B57D0)](#privacy--security)
 [![Languages](https://img.shields.io/badge/Languages-19%20Locales%20(incl.%20RTL)-success)](#supported-languages)
 
-*One clean Material You dialer for both your cellular SIM cards and your SIP / PBX accounts — with strict fail-closed routing, Pixel-style in-call UI, OLED Pitch Black theme, and zero telemetry.*
+*One clean Material You dialer for both your cellular SIM cards and your SIP / PBX accounts — with strict fail-closed routing, SRTP / DTLS-SRTP / ZRTP call encryption, SIP video calls (including over embedded Tailscale `tsnet`), SIP MESSAGE texting, Pixel-style in-call UI, OLED Pitch Black theme, and zero telemetry.*
 
 </div>
 
 ---
 
-## Why NovaDialer?
+## Key Features
 
-Most Android users who rely on both cellular SIMs and SIP/VoIP (office PBX, Asterisk/FreePBX, cloud VoIP providers) have to juggle two separate dialers with mismatched UIs and fragmented call histories.
+### Unified Telephony & Strict Routing
+- **One Dialpad, All Lines:** Switch seamlessly between renamed SIM cards (*Personal*, *Work*, etc.) and multiple SIP accounts directly from the dialpad pill, or enable optional dual `Call via SIM` / `Call via SIP` buttons and `"Always ask"` line prompting.
+- **4 Dialpad Skins & Full SIP URI Keyboard:** Choose between *Material Pills*, *Minimal Flat*, *Classic Circles*, and *OLED Outline*. Toggle `ABC / 123` on the dialpad to enter full `sip:` / `sips:` URIs (`user@domain`, hostnames, ports) with live URI preview — strictly blocked from ever dialing on a cellular SIM.
+- **Strict Fail-Closed Routing (`CallRouter`):** Never silently falls back from SIP to SIM or from one SIM to another. If a SIP account is offline/disabled or a SIM is removed, the call is strictly blocked with a clear explanation.
+- **Configurable Emergency Routing:** By default, emergency numbers (`112`, `911`, etc.) always route over cellular. For local PBX extensions, it can be toggled off with explicit confirmation — bypassing Android Telecom on SIP calls so the OS cannot hijack local PBX calls.
 
-**NovaDialer** merges both worlds into a single modern Jetpack Compose app:
+### Encrypted SIP Audio, Video & Messaging
+- **End-to-End & Media Encryption:** Per-account media encryption selector supporting **SRTP**, **DTLS-SRTP**, and **ZRTP (E2E)** with an optional *"Require encryption"* strict mode, live lock indicator in `InCallActivity`, interactive **ZRTP SAS 4-character verification dialog**, and **SIP over TLS**.
+- **SIP Video Calls (Direct & Over Tailscale):** Full-screen remote video + draggable/tappable local camera PiP preview, front/rear camera switching, incoming *"Answer with video"* option, mid-call audio-to-video re-INVITE upgrade/accept/decline, and Android 14/15-compliant dynamic `FOREGROUND_SERVICE_CAMERA` handling.
+- **Audio Codec Manager + AMR-NB / AMR-WB:** Reorder and toggle SIP speech codecs (`Opus`, `G.722`, `AMR-WB`, `AMR`, `PCMU`, `PCMA`, `Speex`, `GSM`, `iLBC`) with mandatory `PCMU`/`PCMA` fallback protection. Includes compiled `libmsamr.so` (`msamr` + `opencore-amr` + `vo-amrwbenc`) for `arm64-v8a` and `armeabi-v7a`.
+- **SIP MESSAGE (RFC 3428 / Asterisk & SIP-SMS):** Dedicated **Messages** tab backed by local SQLite, unified canonical `user@domain` threads, delivery status tracking, long-press Copy / Delete single message, and background notifications.
 
-- **One Dialpad, All Lines:** Switch seamlessly between renamed SIM cards (*Personal*, *Work*, etc.) and multiple SIP accounts directly from the dialpad pill.
-- **Strict Fail-Closed Routing (`CallRouter`):** Never silently falls back from SIP to SIM or from one SIM to another. If a SIP account is offline/disabled or a SIM is removed, the call is strictly blocked with a clear explanation instead of dialing the wrong line.
-- **Configurable Emergency Routing:** By default, emergency numbers (`112`, `911`, etc.) always route over cellular. Need `112`/`911` for a local PBX extension? Turn it off with explicit confirmation — NovaDialer then bypasses Android Telecom on SIP calls so the OS cannot hijack local PBX calls.
+### Embedded Tailscale (`tsnet`) & System Tailscale Integration
+- **Zero-VPN-Slot Embedded Tailscale (`tsnet`):** Connect directly to private Tailnet PBXs (`100.64.0.0/10`, `*.ts.net`) without occupying Android's `VpnService` slot.
+- **Full Audio + Video + TLS Relay:** Userspace Go bridge (`tailscale-bridge`) rewrites multi-media SDP (`m=audio` and `m=video`), maintains separate RTP + RTCP relays with explicit `a=rtcp:` negotiation, preserves all SRTP/DTLS/ZRTP SDP attributes, supports transparent `SIP over TLS` tunneling, and self-heals UDP sockets across network transitions.
+- **System Tailscale Auto-Detection:** Also detects the system Tailscale VPN app, disables public STUN for direct WireGuard media, and refreshes SIP registrations automatically.
+
+### Experience & Polish
 - **Google Pixel-Style In-Call Screen:** Unified Material You call UI for both cellular (`InCallService`) and SIP (`LinphoneEngine`), with proximity sensor blanking, DTMF keypad, audio route switcher, hold/swap/conference merge, **Custom Ringback tones**, and **Nothing Glyph** support.
-- **Unified Recents + Fast T9:** Merges system cellular call logs and local SIP call logs chronologically with `All / SIM / SIP` filters and pre-indexed multilingual T9 search.
+- **Unified Recents + Fast T9 + Contact Card:** Chronological merge of cellular and SIP call logs (`All / SIM / SIP` filters, batch multi-select delete), multilingual T9 search, and rich Contact Cards.
 - **OLED Pitch Black (`#000000`) + Material You:** True pitch-black surfaces with dynamic wallpaper accents.
-- **Tailscale VPN Mesh Integration:** Automatically detects active Tailscale VPN (`100.64.0.0/10` CGNAT & `*.ts.net` MagicDNS), disables public STUN for direct WireGuard SIP/RTP audio, auto-refreshes SIP registrations on VPN connect, includes a `Tailscale PBX` preset and status card with 1-tap Tailscale launch.
-- **Contact Card & Batch Call Log Cleanup:** Tapping a contact opens a rich Contact Card (pick any SIM/SIP line, SMS, Dialpad, Copy, Favorite, recent history); long-pressing in Recents enables multi-select batch deletion for both SIM and SIP logs.
 - **16 Built-In Global VoIP Presets:** Local PBX / LAN, Tailscale PBX, Linphone.org, VoIP.ms, Telnyx, Twilio, OnSIP, Callcentric, sipgate, FRITZ!Box, OVHcloud, Zadarma, SIPNET, Mango Office, Brastel 050, plus Custom SIP.
 
 ---
 
 ## Privacy & Security
 
-- **100% Telemetry Free:** Zero analytics, zero crash-reporting SDKs, zero ads.
+- **100% Telemetry Free:** Zero analytics, zero crash-reporting SDKs, zero ads; Tailscale `logtail` telemetry is stripped at Go compile time (`-tags=ts_omit_logtail,...`).
 - **Zero GMS / Firebase:** `com.google.firebase` and `com.google.android.gms` are excluded at Gradle level; Linphone's optional Firebase service is stripped at manifest merge; `dependenciesInfo` is disabled in APK metadata.
-- **Local Encrypted Credentials:** SIP passwords are encrypted on-device with **AndroidKeyStore (AES-256-GCM)** and `android:allowBackup="false"`.
-- **Direct Connections:** Cellular calls stay inside Android Telecom; SIP traffic goes directly to your configured SIP server.
+- **Local Encrypted Credentials:** SIP passwords and optional Tailscale Auth Keys are encrypted on-device with **AndroidKeyStore (AES-256-GCM)** and `android:allowBackup="false"`.
+- **Direct Connections:** Cellular calls stay inside Android Telecom; SIP traffic goes directly to your configured SIP server or private Tailnet.
 
 ---
 
@@ -52,22 +62,30 @@ English · Русский · Українська · Беларуская · 日
 
 ```text
 app/src/main/java/org/novadialer/phone/
-├── routing/   CallRouter (pure JVM fail-closed router) & AndroidEmergencyDetector
-├── telecom/   NovaInCallService, CellularCallManager (3-layer SIP isolation), VoipConnectionService
-├── sip/       LinphoneEngine (liblinphone GPLv3, NAT/rport/STUN, zero GMS)
-├── service/   UnifiedCallCoordinator, SipForegroundService, CustomRingbackManager, NothingGlyphManager
-├── data/      SimRepository (custom SIM names), SipAccountRepository (AES-256-GCM), UnifiedCallLogRepository
-└── ui/        MainActivity, DialpadSheet, LinesAndSettingsSheet, Pixel InCallActivity, Material You + OLED Theme
+├── routing/    CallRouter (pure JVM fail-closed router), SipTarget, AndroidEmergencyDetector
+├── telecom/    NovaInCallService, CellularCallManager (3-layer SIP isolation), VoipConnectionService
+├── sip/        LinphoneEngine (liblinphone GPLv3, SRTP/DTLS/ZRTP, Video, Audio Codecs + libmsamr)
+├── messaging/  VoipMessageRepository (SQLite), VoipMessageGateway (RFC 3428 SIP MESSAGE)
+├── network/    EmbeddedTailscaleManager (tsnet), TailscaleMonitor
+├── service/    UnifiedCallCoordinator, SipForegroundService, CustomRingbackManager, NothingGlyphManager
+├── data/       SimRepository, SipAccountRepository (AES-256-GCM), SettingsRepository, UnifiedCallLogRepository
+└── ui/         MainActivity, DialpadSheet, MessagesTab, LinesAndSettingsSheet, Pixel InCallActivity
+
+tailscale-bridge/
+└── bridge.go, sip_relay.go, sdp.go, android_netmon.go, sdp_test.go  -> app/libs/tailscale-bridge.aar
 ```
 
 ---
 
 ## Building from Source
 
-Requirements: **JDK 17**, **Android SDK (API 35)**, **Gradle 8.9**.
+Requirements: **JDK 17**, **Android SDK (API 35)**, **Android NDK 26.3+**, **Gradle 8.9**, **Go 1.24+ & `gomobile`** (only if rebuilding `tailscale-bridge.aar`).
 
 ```bash
-# Run unit, 10k-iteration fuzz, concurrency & 19-locale verification tests
+# Run Go bridge unit tests
+cd tailscale-bridge && go test -v ./...
+
+# Run Android unit, fuzz, concurrency & 19-locale verification tests
 gradle testDebugUnitTest
 
 # Build Debug APK
@@ -82,5 +100,6 @@ gradle assembleRelease
 ## Credits & Open-Source Stack
 
 - Built with **Kotlin**, **Jetpack Compose (Material 3)**, **AndroidX**, and **Android Telecom**.
-- SIP/RTP powered by **Linphone SDK (`liblinphone`, GPLv3)**.
+- SIP/RTP/Video powered by **Linphone SDK (`liblinphone`, GPLv3)** + Belledonne **`msamr`** (`opencore-amr` & `vo-amrwbenc`, Apache 2.0 / GPLv2+).
+- Embedded userspace mesh powered by **Tailscale `tsnet`** (BSD-3-Clause, `logtail` stripped).
 - Combines design and telephony ideas from open-source **Fossify Phone** and **LibreDial**.
