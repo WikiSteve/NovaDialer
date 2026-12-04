@@ -15,8 +15,8 @@ import (
 	"tailscale.com/tsnet"
 )
 
-// rtpRelay bridges bidirectional UDP RTP audio between local liblinphone (127.0.0.1)
-// and a remote PBX inside Tailscale's userspace network (tsnet).
+// rtpRelay bridges bidirectional UDP RTP/RTCP packets (audio or video, including SRTP/ZRTP/DTLS)
+// between local liblinphone (127.0.0.1) and a remote peer inside Tailscale's userspace network (tsnet).
 type rtpRelay struct {
 	mu           sync.Mutex
 	localConn    *net.UDPConn
@@ -34,6 +34,10 @@ func newRtpRelay(srv *tsnet.Server) (*rtpRelay, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen local rtp: %w", err)
 	}
+	// Larger socket buffers prevent packet drops under high-bitrate video RTP bursts
+	_ = localConn.SetReadBuffer(256 * 1024)
+	_ = localConn.SetWriteBuffer(256 * 1024)
+
 	tailConn, err := srv.ListenPacket("udp4", ":0")
 	if err != nil {
 		_ = localConn.Close()
@@ -63,6 +67,9 @@ func newRtpRelay(srv *tsnet.Server) (*rtpRelay, error) {
 }
 
 func (r *rtpRelay) setLocalTarget(port int) {
+	if port <= 0 {
+		return
+	}
 	r.mu.Lock()
 	r.localTarget = &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port}
 	r.lastActive = time.Now()
@@ -82,7 +89,7 @@ func (r *rtpRelay) setRemoteTarget(ip string, port int) {
 
 func (r *rtpRelay) pumpLocalToTailnet() {
 	defer func() { _ = recover() }()
-	buf := make([]byte, 4096)
+	buf := make([]byte, 8192)
 	for {
 		n, src, err := r.localConn.ReadFromUDP(buf)
 		if err != nil {
@@ -101,7 +108,7 @@ func (r *rtpRelay) pumpLocalToTailnet() {
 
 func (r *rtpRelay) pumpTailnetToLocal() {
 	defer func() { _ = recover() }()
-	buf := make([]byte, 4096)
+	buf := make([]byte, 8192)
 	for {
 		n, src, err := r.tailConn.ReadFrom(buf)
 		if err != nil {
@@ -138,7 +145,39 @@ func (r *rtpRelay) close() {
 	_ = r.tailConn.Close()
 }
 
-// sipRelayInstance manages a loopback SIP relay (UDP or TCP) plus dynamic RTP relays.
+// mediaRelayPair groups an RTP relay and its companion RTCP relay for one media stream (audio or video).
+type mediaRelayPair struct {
+	rtp  *rtpRelay
+	rtcp *rtpRelay
+}
+
+func newMediaRelayPair(srv *tsnet.Server) (*mediaRelayPair, error) {
+	rtp, err := newRtpRelay(srv)
+	if err != nil {
+		return nil, err
+	}
+	rtcp, err := newRtpRelay(srv)
+	if err != nil {
+		rtp.close()
+		return nil, err
+	}
+	return &mediaRelayPair{rtp: rtp, rtcp: rtcp}, nil
+}
+
+func (p *mediaRelayPair) isIdle(maxIdle time.Duration) bool {
+	return p.rtp.isIdle(maxIdle) && (p.rtcp == nil || p.rtcp.isIdle(maxIdle))
+}
+
+func (p *mediaRelayPair) close() {
+	if p.rtp != nil {
+		p.rtp.close()
+	}
+	if p.rtcp != nil {
+		p.rtcp.close()
+	}
+}
+
+// sipRelayInstance manages a loopback SIP relay (UDP, TCP, or TLS tunnel) plus dynamic audio/video RTP+RTCP relays.
 type sipRelayInstance struct {
 	key        string
 	transport  string
@@ -156,7 +195,8 @@ type sipRelayInstance struct {
 	udpTailPort     string
 	tcpListen       net.Listener
 	lastClient      *net.UDPAddr
-	rtpRelays       []*rtpRelay
+	audioRelays     []*mediaRelayPair
+	videoRelays     []*mediaRelayPair
 	cachedRemoteIP  net.IP
 	cachedResolveAt time.Time
 }
@@ -171,7 +211,7 @@ func startSipRelay(
 ) (*sipRelayInstance, error) {
 	ctx, cancel := context.WithCancel(parentCtx)
 	t := strings.ToUpper(strings.TrimSpace(transport))
-	if t != "TCP" {
+	if t != "TCP" && t != "TLS" {
 		t = "UDP"
 	}
 
@@ -185,13 +225,19 @@ func startSipRelay(
 		cancel:     cancel,
 	}
 
-	if t == "UDP" {
+	switch t {
+	case "UDP":
 		if err := inst.startUdp(ctx); err != nil {
 			cancel()
 			return nil, err
 		}
-	} else {
+	case "TCP":
 		if err := inst.startTcp(ctx); err != nil {
+			cancel()
+			return nil, err
+		}
+	case "TLS":
+		if err := inst.startTlsTunnel(ctx); err != nil {
 			cancel()
 			return nil, err
 		}
@@ -383,6 +429,61 @@ func (s *sipRelayInstance) startTcp(ctx context.Context) error {
 	return nil
 }
 
+// startTlsTunnel proxies encrypted SIP-over-TLS connections transparently over tsnet
+// without attempting to parse or tamper with TLS records.
+func (s *sipRelayInstance) startTlsTunnel(ctx context.Context) error {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return fmt.Errorf("listen local sip tls: %w", err)
+	}
+	s.tcpListen = ln
+	s.localPort = ln.Addr().(*net.TCPAddr).Port
+
+	go func() {
+		for {
+			clientConn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go s.handleTlsTunnelConnection(ctx, clientConn)
+		}
+	}()
+
+	go func() {
+		<-ctx.Done()
+		_ = ln.Close()
+	}()
+	return nil
+}
+
+func (s *sipRelayInstance) handleTlsTunnelConnection(ctx context.Context, clientConn net.Conn) {
+	defer func() { _ = recover() }()
+	defer clientConn.Close()
+
+	remoteTarget := net.JoinHostPort(s.remoteHost, strconv.Itoa(s.remotePort))
+	dialCtx, dialCancel := context.WithTimeout(ctx, 12*time.Second)
+	remoteConn, err := s.srv.Dial(dialCtx, "tcp", remoteTarget)
+	dialCancel()
+	if err != nil {
+		return
+	}
+	defer remoteConn.Close()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = io.Copy(remoteConn, clientConn)
+		_ = remoteConn.Close()
+	}()
+	go func() {
+		defer wg.Done()
+		_, _ = io.Copy(clientConn, remoteConn)
+		_ = clientConn.Close()
+	}()
+	wg.Wait()
+}
+
 func (s *sipRelayInstance) handleTcpConnection(ctx context.Context, clientConn net.Conn, localProxyAddr string) {
 	defer func() { _ = recover() }()
 	defer clientConn.Close()
@@ -478,13 +579,45 @@ func (s *sipRelayInstance) processOutboundSip(raw []byte, localClientAddr, local
 	newBody := body
 
 	if isSdpMessage(newHeaders) && len(body) > 0 && tailIP != "" {
-		if _, localRtpPort, ok := extractSdpAudioEndpoint(body); ok {
-			relay := s.getOrCreateActiveRtpRelay()
-			if relay != nil {
-				relay.setLocalTarget(localRtpPort)
-				newBody = rewriteSdpAudioEndpoint(body, tailIP, relay.tailPort)
-				newHeaders = updateContentLength(newHeaders, len(newBody))
+		ep := extractSdpEndpoints(body)
+		spec := sdpRewriteSpec{IP: tailIP}
+		changed := false
+
+		if ep.Audio != nil && ep.Audio.Port > 0 {
+			if pair := s.getOrCreateActiveMediaRelay(false); pair != nil {
+				pair.rtp.setLocalTarget(ep.Audio.Port)
+				rtcpPort := ep.Audio.RtcpPort
+				if rtcpPort <= 0 {
+					rtcpPort = ep.Audio.Port + 1
+				}
+				pair.rtcp.setLocalTarget(rtcpPort)
+				spec.Audio = &sdpMediaRewrite{
+					Port:     pair.rtp.tailPort,
+					RtcpPort: pair.rtcp.tailPort,
+				}
+				changed = true
 			}
+		}
+
+		if ep.Video != nil && ep.Video.Port > 0 {
+			if pair := s.getOrCreateActiveMediaRelay(true); pair != nil {
+				pair.rtp.setLocalTarget(ep.Video.Port)
+				rtcpPort := ep.Video.RtcpPort
+				if rtcpPort <= 0 {
+					rtcpPort = ep.Video.Port + 1
+				}
+				pair.rtcp.setLocalTarget(rtcpPort)
+				spec.Video = &sdpMediaRewrite{
+					Port:     pair.rtp.tailPort,
+					RtcpPort: pair.rtcp.tailPort,
+				}
+				changed = true
+			}
+		}
+
+		if changed {
+			newBody = rewriteSdpEndpoints(body, spec)
+			newHeaders = updateContentLength(newHeaders, len(newBody))
 		}
 	}
 
@@ -504,13 +637,45 @@ func (s *sipRelayInstance) processInboundSip(raw []byte) []byte {
 	newBody := body
 
 	if isSdpMessage(headers) && len(body) > 0 {
-		if remoteIP, remoteRtpPort, ok := extractSdpAudioEndpoint(body); ok {
-			relay := s.getOrCreateActiveRtpRelay()
-			if relay != nil {
-				relay.setRemoteTarget(remoteIP, remoteRtpPort)
-				newBody = rewriteSdpAudioEndpoint(body, "127.0.0.1", relay.localPort)
-				newHeaders = updateContentLength(headers, len(newBody))
+		ep := extractSdpEndpoints(body)
+		spec := sdpRewriteSpec{IP: "127.0.0.1"}
+		changed := false
+
+		if ep.Audio != nil && ep.Audio.Port > 0 && ep.Audio.IP != "" {
+			if pair := s.getOrCreateActiveMediaRelay(false); pair != nil {
+				pair.rtp.setRemoteTarget(ep.Audio.IP, ep.Audio.Port)
+				rtcpPort := ep.Audio.RtcpPort
+				if rtcpPort <= 0 {
+					rtcpPort = ep.Audio.Port + 1
+				}
+				pair.rtcp.setRemoteTarget(ep.Audio.IP, rtcpPort)
+				spec.Audio = &sdpMediaRewrite{
+					Port:     pair.rtp.localPort,
+					RtcpPort: pair.rtcp.localPort,
+				}
+				changed = true
 			}
+		}
+
+		if ep.Video != nil && ep.Video.Port > 0 && ep.Video.IP != "" {
+			if pair := s.getOrCreateActiveMediaRelay(true); pair != nil {
+				pair.rtp.setRemoteTarget(ep.Video.IP, ep.Video.Port)
+				rtcpPort := ep.Video.RtcpPort
+				if rtcpPort <= 0 {
+					rtcpPort = ep.Video.Port + 1
+				}
+				pair.rtcp.setRemoteTarget(ep.Video.IP, rtcpPort)
+				spec.Video = &sdpMediaRewrite{
+					Port:     pair.rtp.localPort,
+					RtcpPort: pair.rtcp.localPort,
+				}
+				changed = true
+			}
+		}
+
+		if changed {
+			newBody = rewriteSdpEndpoints(body, spec)
+			newHeaders = updateContentLength(headers, len(newBody))
 		}
 	}
 
@@ -521,23 +686,28 @@ func (s *sipRelayInstance) processInboundSip(raw []byte) []byte {
 	return out
 }
 
-func (s *sipRelayInstance) getOrCreateActiveRtpRelay() *rtpRelay {
+func (s *sipRelayInstance) getOrCreateActiveMediaRelay(isVideo bool) *mediaRelayPair {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	// Reuse latest active RTP relay if recent (handles INVITE + 200 OK pair cleanly)
-	if len(s.rtpRelays) > 0 {
-		last := s.rtpRelays[len(s.rtpRelays)-1]
+	list := &s.audioRelays
+	if isVideo {
+		list = &s.videoRelays
+	}
+
+	// Reuse latest active media relay if recent (handles INVITE + 200 OK + re-INVITE cleanly)
+	if len(*list) > 0 {
+		last := (*list)[len(*list)-1]
 		if !last.isIdle(90 * time.Second) {
 			return last
 		}
 	}
-	r, err := newRtpRelay(s.srv)
+	pair, err := newMediaRelayPair(s.srv)
 	if err != nil {
 		return nil
 	}
-	s.rtpRelays = append(s.rtpRelays, r)
-	return r
+	*list = append(*list, pair)
+	return pair
 }
 
 func (s *sipRelayInstance) resolveRemoteUdp(ctx context.Context) (*net.UDPAddr, error) {
@@ -603,26 +773,35 @@ func (s *sipRelayInstance) cleanupLoop(ctx context.Context) {
 			return
 		case <-ticker.C:
 			s.mu.Lock()
-			kept := s.rtpRelays[:0]
-			for _, r := range s.rtpRelays {
-				if r.isIdle(10 * time.Minute) {
-					r.close()
-				} else {
-					kept = append(kept, r)
-				}
-			}
-			s.rtpRelays = kept
+			pruneRelays(&s.audioRelays, 10*time.Minute)
+			pruneRelays(&s.videoRelays, 10*time.Minute)
 			s.mu.Unlock()
 		}
 	}
 }
 
+func pruneRelays(list *[]*mediaRelayPair, maxIdle time.Duration) {
+	kept := (*list)[:0]
+	for _, p := range *list {
+		if p.isIdle(maxIdle) {
+			p.close()
+		} else {
+			kept = append(kept, p)
+		}
+	}
+	*list = kept
+}
+
 func (s *sipRelayInstance) close() {
 	s.cancel()
 	s.mu.Lock()
-	for _, r := range s.rtpRelays {
-		r.close()
+	for _, p := range s.audioRelays {
+		p.close()
 	}
-	s.rtpRelays = nil
+	s.audioRelays = nil
+	for _, p := range s.videoRelays {
+		p.close()
+	}
+	s.videoRelays = nil
 	s.mu.Unlock()
 }

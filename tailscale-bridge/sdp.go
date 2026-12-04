@@ -7,6 +7,34 @@ import (
 	"strings"
 )
 
+// sdpMediaEndpoint holds parsed IPv4 connection info and ports for a single SDP media section.
+type sdpMediaEndpoint struct {
+	IP       string
+	Port     int
+	RtcpPort int
+	RtcpMux  bool
+}
+
+// sdpEndpoints holds parsed audio and video endpoints from an SDP payload.
+type sdpEndpoints struct {
+	SessionIP string
+	Audio     *sdpMediaEndpoint
+	Video     *sdpMediaEndpoint
+}
+
+// sdpMediaRewrite describes target ports for rewriting one SDP media section.
+type sdpMediaRewrite struct {
+	Port     int
+	RtcpPort int
+}
+
+// sdpRewriteSpec describes target IP and optional audio/video port rewrites.
+type sdpRewriteSpec struct {
+	IP    string
+	Audio *sdpMediaRewrite
+	Video *sdpMediaRewrite
+}
+
 // splitSipMessage splits a raw SIP datagram/frame into header text, body bytes, and separator.
 func splitSipMessage(raw []byte) (string, []byte, string) {
 	if idx := bytes.Index(raw, []byte("\r\n\r\n")); idx >= 0 {
@@ -24,37 +52,90 @@ func isSdpMessage(headers string) bool {
 	return strings.Contains(lower, "application/sdp")
 }
 
-// extractSdpAudioEndpoint extracts the IPv4 connection address (c=IN IP4 ...)
-// and audio media port (m=audio <port> ...) from an SDP payload.
-func extractSdpAudioEndpoint(sdp []byte) (string, int, bool) {
+// extractSdpEndpoints parses session-level and media-level IPv4 connection addresses,
+// RTP ports, explicit a=rtcp ports, and a=rtcp-mux flags for both audio and video sections.
+func extractSdpEndpoints(sdp []byte) sdpEndpoints {
+	var res sdpEndpoints
 	if len(sdp) == 0 {
-		return "", 0, false
+		return res
 	}
 	lines := strings.Split(strings.ReplaceAll(string(sdp), "\r\n", "\n"), "\n")
-	var ip string
-	var port int
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "c=IN IP4 ") {
-			fields := strings.Fields(line)
-			if len(fields) >= 3 {
-				ip = strings.Split(fields[2], "/")[0]
-			}
-		} else if strings.HasPrefix(line, "m=audio ") {
+	var current *sdpMediaEndpoint
+
+	for _, rawLine := range lines {
+		line := strings.TrimSpace(rawLine)
+		switch {
+		case strings.HasPrefix(line, "m="):
+			current = nil
 			fields := strings.Fields(line)
 			if len(fields) >= 2 {
-				if p, err := strconv.Atoi(fields[1]); err == nil && p > 0 && p <= 65535 {
-					port = p
+				port, err := strconv.Atoi(fields[1])
+				if err != nil || port < 0 || port > 65535 {
+					port = 0
 				}
+				switch fields[0] {
+				case "m=audio":
+					if res.Audio == nil {
+						res.Audio = &sdpMediaEndpoint{Port: port}
+					}
+					current = res.Audio
+				case "m=video":
+					if res.Video == nil {
+						res.Video = &sdpMediaEndpoint{Port: port}
+					}
+					current = res.Video
+				}
+			}
+		case strings.HasPrefix(line, "c=IN IP4 "):
+			fields := strings.Fields(line)
+			if len(fields) >= 3 {
+				ip := strings.Split(fields[2], "/")[0]
+				if current != nil {
+					current.IP = ip
+				} else if res.SessionIP == "" {
+					res.SessionIP = ip
+				}
+			}
+		case strings.HasPrefix(line, "a=rtcp:"):
+			if current != nil {
+				rest := strings.TrimPrefix(line, "a=rtcp:")
+				fields := strings.Fields(rest)
+				if len(fields) >= 1 {
+					if p, err := strconv.Atoi(fields[0]); err == nil && p > 0 && p <= 65535 {
+						current.RtcpPort = p
+					}
+				}
+			}
+		case line == "a=rtcp-mux":
+			if current != nil {
+				current.RtcpMux = true
 			}
 		}
 	}
-	return ip, port, ip != "" && port > 0
+
+	if res.Audio != nil && res.Audio.IP == "" {
+		res.Audio.IP = res.SessionIP
+	}
+	if res.Video != nil && res.Video.IP == "" {
+		res.Video.IP = res.SessionIP
+	}
+	return res
 }
 
-// rewriteSdpAudioEndpoint replaces c=IN IP4, o=... IN IP4, and m=audio <port> with newIP and newPort.
-func rewriteSdpAudioEndpoint(sdp []byte, newIP string, newPort int) []byte {
-	if len(sdp) == 0 || newIP == "" || newPort <= 0 {
+// extractSdpAudioEndpoint extracts the IPv4 connection address (c=IN IP4 ...)
+// and audio media port (m=audio <port> ...) from an SDP payload.
+func extractSdpAudioEndpoint(sdp []byte) (string, int, bool) {
+	ep := extractSdpEndpoints(sdp)
+	if ep.Audio == nil || ep.Audio.IP == "" || ep.Audio.Port <= 0 {
+		return "", 0, false
+	}
+	return ep.Audio.IP, ep.Audio.Port, true
+}
+
+// rewriteSdpEndpoints rewrites IPv4 origin/connection lines and active audio/video RTP/RTCP ports
+// while preserving all security attributes (a=crypto, a=fingerprint, a=zrtp-hash, etc.).
+func rewriteSdpEndpoints(sdp []byte, spec sdpRewriteSpec) []byte {
+	if len(sdp) == 0 || spec.IP == "" {
 		return sdp
 	}
 	lineEnding := "\r\n"
@@ -63,26 +144,88 @@ func rewriteSdpAudioEndpoint(sdp []byte, newIP string, newPort int) []byte {
 	}
 	normalized := strings.ReplaceAll(string(sdp), "\r\n", "\n")
 	lines := strings.Split(normalized, "\n")
-	out := make([]string, 0, len(lines))
+
+	// Pre-scan which media sections already contain a=rtcp: or a=rtcp-mux
+	hasRtcpLine := map[string]bool{}
+	hasRtcpMux := map[string]bool{}
+	scanSection := ""
+	for _, rawLine := range lines {
+		line := strings.TrimSpace(rawLine)
+		if strings.HasPrefix(line, "m=") {
+			fields := strings.Fields(line)
+			if len(fields) >= 1 {
+				scanSection = strings.TrimPrefix(fields[0], "m=")
+			}
+		} else if strings.HasPrefix(line, "a=rtcp:") && scanSection != "" {
+			hasRtcpLine[scanSection] = true
+		} else if line == "a=rtcp-mux" && scanSection != "" {
+			hasRtcpMux[scanSection] = true
+		}
+	}
+
+	out := make([]string, 0, len(lines)+2)
+	section := ""
+
+	rewriteMedia := func(line string, rw *sdpMediaRewrite, mediaName string) {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			origPort, err := strconv.Atoi(fields[1])
+			if err == nil && origPort > 0 && rw != nil && rw.Port > 0 {
+				fields[1] = strconv.Itoa(rw.Port)
+				out = append(out, strings.Join(fields, " "))
+				// Inject explicit a=rtcp:<port> when OS assigned a non-adjacent RTCP port
+				if rw.RtcpPort > 0 && !hasRtcpLine[mediaName] && !hasRtcpMux[mediaName] {
+					out = append(out, fmt.Sprintf("a=rtcp:%d IN IP4 %s", rw.RtcpPort, spec.IP))
+				}
+				return
+			}
+		}
+		out = append(out, line)
+	}
 
 	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
 		switch {
-		case strings.HasPrefix(line, "c=IN IP4 "):
-			out = append(out, "c=IN IP4 "+newIP)
-		case strings.HasPrefix(line, "o="):
+		case strings.HasPrefix(trimmed, "m=audio "):
+			section = "audio"
+			rewriteMedia(line, spec.Audio, "audio")
+		case strings.HasPrefix(trimmed, "m=video "):
+			section = "video"
+			rewriteMedia(line, spec.Video, "video")
+		case strings.HasPrefix(trimmed, "m="):
+			fields := strings.Fields(trimmed)
+			if len(fields) >= 1 {
+				section = strings.TrimPrefix(fields[0], "m=")
+			} else {
+				section = "other"
+			}
+			out = append(out, line)
+		case strings.HasPrefix(trimmed, "c=IN IP4 "):
+			out = append(out, "c=IN IP4 "+spec.IP)
+		case strings.HasPrefix(trimmed, "o="):
 			// o=<username> <sess-id> <sess-version> IN IP4 <unicast-address>
 			fields := strings.Fields(line)
 			if len(fields) >= 6 && fields[3] == "IN" && fields[4] == "IP4" {
-				fields[5] = newIP
+				fields[5] = spec.IP
 				out = append(out, strings.Join(fields, " "))
 			} else {
 				out = append(out, line)
 			}
-		case strings.HasPrefix(line, "m=audio "):
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				fields[1] = strconv.Itoa(newPort)
-				out = append(out, strings.Join(fields, " "))
+		case strings.HasPrefix(trimmed, "a=rtcp:"):
+			var rw *sdpMediaRewrite
+			if section == "audio" {
+				rw = spec.Audio
+			} else if section == "video" {
+				rw = spec.Video
+			}
+			if rw != nil && rw.RtcpPort > 0 {
+				rest := strings.TrimPrefix(trimmed, "a=rtcp:")
+				fields := strings.Fields(rest)
+				if len(fields) >= 4 && fields[1] == "IN" && fields[2] == "IP4" {
+					out = append(out, fmt.Sprintf("a=rtcp:%d IN IP4 %s", rw.RtcpPort, spec.IP))
+				} else {
+					out = append(out, fmt.Sprintf("a=rtcp:%d", rw.RtcpPort))
+				}
 			} else {
 				out = append(out, line)
 			}
@@ -91,6 +234,17 @@ func rewriteSdpAudioEndpoint(sdp []byte, newIP string, newPort int) []byte {
 		}
 	}
 	return []byte(strings.Join(out, lineEnding))
+}
+
+// rewriteSdpAudioEndpoint replaces c=IN IP4, o=... IN IP4, and m=audio <port> with newIP and newPort.
+func rewriteSdpAudioEndpoint(sdp []byte, newIP string, newPort int) []byte {
+	if len(sdp) == 0 || newIP == "" || newPort <= 0 {
+		return sdp
+	}
+	return rewriteSdpEndpoints(sdp, sdpRewriteSpec{
+		IP:    newIP,
+		Audio: &sdpMediaRewrite{Port: newPort},
+	})
 }
 
 // rewriteSipHeadersForOutbound rewrites loopback addresses in Via/Contact headers
