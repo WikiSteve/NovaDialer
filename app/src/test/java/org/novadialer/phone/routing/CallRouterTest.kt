@@ -433,7 +433,7 @@ class CallRouterTest {
     // =========================================================================
 
     @Test
-    fun listTap_alwaysAsk_asksForRecentFavoriteAndContact() {
+    fun listTap_alwaysAsk_asksForRecentUnpinnedFavoriteAndContact_butHonorsPinnedFavorite() {
         val policy = RoutingPolicy(forceEmergencyViaSim = true, listTapBehavior = ListTapBehavior.ALWAYS_ASK)
         assertEquals(
             ListTapDecision.AskUser,
@@ -441,7 +441,23 @@ class CallRouterTest {
         )
         assertEquals(
             ListTapDecision.AskUser,
-            CallRouter.resolveListTap(TapSource.Favorite("205", "PBX", sip1Id), sip1Id, fullLines, policy, emergencyDetector)
+            CallRouter.resolveListTap(TapSource.Favorite("205", "PBX", null), sip1Id, fullLines, policy, emergencyDetector)
+        )
+        // Explicitly pinned favorite line MUST dial directly even under ALWAYS_ASK
+        assertEquals(
+            ListTapDecision.DialWithLine(sip1Id),
+            CallRouter.resolveListTap(TapSource.Favorite("205", "PBX", sip1Id), sim1Id, fullLines, policy, emergencyDetector)
+        )
+        // If that pinned favorite line was deleted/disabled, fail closed to AskUser (never fall back)
+        assertEquals(
+            ListTapDecision.AskUser,
+            CallRouter.resolveListTap(
+                TapSource.Favorite("205", "PBX", CallLineId.Sip("deleted_sip")),
+                sim1Id,
+                fullLines,
+                policy,
+                emergencyDetector
+            )
         )
         assertEquals(
             ListTapDecision.AskUser,
@@ -450,7 +466,7 @@ class CallRouterTest {
     }
 
     @Test
-    fun listTap_alwaysAsk_emergencyWithForceOn_forcesCellular_andWithForceOff_asksUser() {
+    fun listTap_alwaysAsk_emergencyWithForceOn_forcesCellular_andWithForceOff_honorsPinnedOrAsks() {
         val forceOn = RoutingPolicy(forceEmergencyViaSim = true, listTapBehavior = ListTapBehavior.ALWAYS_ASK)
         assertEquals(
             ListTapDecision.DialWithLine(null),
@@ -459,8 +475,12 @@ class CallRouterTest {
 
         val forceOff = RoutingPolicy(forceEmergencyViaSim = false, listTapBehavior = ListTapBehavior.ALWAYS_ASK)
         assertEquals(
-            ListTapDecision.AskUser,
+            ListTapDecision.DialWithLine(sip1Id),
             CallRouter.resolveListTap(TapSource.Favorite("101", "PBX 101", sip1Id), sip1Id, fullLines, forceOff, emergencyDetector)
+        )
+        assertEquals(
+            ListTapDecision.AskUser,
+            CallRouter.resolveListTap(TapSource.Favorite("101", "PBX 101", null), sip1Id, fullLines, forceOff, emergencyDetector)
         )
     }
 

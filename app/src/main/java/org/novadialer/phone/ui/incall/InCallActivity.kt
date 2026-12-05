@@ -160,7 +160,9 @@ class InCallActivity : ComponentActivity() {
 
             LaunchedEffect(primary) {
                 if (primary == null) {
-                    Log.i("NovaDialerCallUi", "finishing: primaryCall became null")
+                    if (org.novadialer.phone.BuildConfig.DEBUG) {
+                        Log.i("NovaDialerCallUi", "finishing: primaryCall became null")
+                    }
                     app.callCoordinator.setSipVideoWindows(null, null)
                     releaseProximityLock()
                     finish()

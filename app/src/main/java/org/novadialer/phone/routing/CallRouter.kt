@@ -297,6 +297,16 @@ object CallRouter {
             return ListTapDecision.DialWithLine(validSim)
         }
 
+        // An explicit per-favorite pinned line always takes precedence over generic list-tap policies
+        // (including ALWAYS_ASK), while still failing closed to AskUser if that exact pinned line is gone.
+        if (source is TapSource.Favorite && source.pinnedLineId != null) {
+            return if (isLineSelectable(source.pinnedLineId, lines)) {
+                ListTapDecision.DialWithLine(source.pinnedLineId)
+            } else {
+                ListTapDecision.AskUser
+            }
+        }
+
         return when (policy.listTapBehavior) {
             ListTapBehavior.ALWAYS_ASK -> ListTapDecision.AskUser
 

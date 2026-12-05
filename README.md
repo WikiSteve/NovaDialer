@@ -4,12 +4,12 @@
 
 **Unified SIM (GSM / VoLTE / VoWiFi / CDMA) + Encrypted SIP Audio/Video & Messaging Dialer for Android**
 
-[![Version](https://img.shields.io/badge/Version-1.2.0-blue)](#)
+[![Version](https://img.shields.io/badge/Version-1.1.2-blue)](#)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0%20%2B%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Privacy](https://img.shields.io/badge/Telemetry-Zero%20%7C%20No%20GMS-0B57D0)](#privacy--security)
 [![Languages](https://img.shields.io/badge/Languages-19%20Locales%20(incl.%20RTL)-success)](#supported-languages)
-[![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/YOUR_INVITE_CODE)
+[![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/x9tD3bD7AW)
 
 *A privacy-first Material You dialer that unifies your cellular SIM cards and SIP / PBX accounts in one place — featuring strict fail-closed routing, SRTP / DTLS-SRTP / ZRTP call encryption, SIP video calls (including over embedded Tailscale `tsnet`), SIP MESSAGE texting, Pixel-style in-call UI, true OLED Pitch Black (`#000000`) theme, and zero telemetry.*
 
@@ -35,11 +35,12 @@ Have questions, feature requests, bug reports, or want to discuss SIP/PBX & Tail
 
 ### Encrypted SIP Audio, Video & Messaging
 - **End-to-End & Media Encryption:** Per-account media encryption selector supporting **SRTP**, **DTLS-SRTP**, and **ZRTP (E2E)** with an optional *"Require encryption"* strict mode, live lock indicator in `InCallActivity`, interactive **ZRTP SAS 4-character verification dialog**, and **SIP over TLS**.
-- **SIP Video Calls (Direct & Over Tailscale):** Full-screen remote video + draggable/tappable local camera PiP preview, front/rear camera switching, incoming *"Answer with video"* option, mid-call audio-to-video re-INVITE upgrade/accept/decline, and Android 14/15-compliant dynamic `FOREGROUND_SERVICE_CAMERA` handling.
+- **SIP Video Calls (Direct & Over Tailscale):** Dedicated **Audio** and **Video** dialpad actions for SIP lines (with on-demand `CAMERA` permission), full-screen remote video + draggable/tappable local camera PiP preview, front/rear camera switching, incoming *"Answer with video"* option, mid-call audio-to-video re-INVITE upgrade/accept/decline, and Android 14/15-compliant dynamic `FOREGROUND_SERVICE_CAMERA` handling.
 - **Audio Codec Manager + AMR-NB / AMR-WB:** Reorder and toggle SIP speech codecs (`Opus`, `G.722`, `AMR-WB`, `AMR`, `PCMU`, `PCMA`, `Speex`, `GSM`, `iLBC`) with mandatory `PCMU`/`PCMA` fallback protection. Includes compiled `libmsamr.so` (`msamr` + `opencore-amr` + `vo-amrwbenc`) for `arm64-v8a` and `armeabi-v7a`.
 - **SIP MESSAGE (RFC 3428 / Asterisk & SIP-SMS):** Dedicated **Messages** tab backed by local SQLite, unified canonical `user@domain` threads, delivery status tracking, long-press Copy / Delete single message, and background notifications.
 
-### Embedded Tailscale (`tsnet`) & System Tailscale Integration
+### Embedded Tailscale (`tsnet`), UnifiedPush / ntfy & System Tailscale Integration
+- **Zero-GMS Push Wake-Up (UnifiedPush & Direct ntfy):** Wake SIP reliably for incoming calls without Google Play Services or Firebase. Choose any installed UnifiedPush distributor (*ntfy*, *Sunup*, *NextPush*, *MollySocket*) or connect directly to your own self-hosted `ntfy` server URL (SSE stream with optional encrypted Bearer token). Includes optional **RFC 8599** SIP `REGISTER` `Contact` URI parameters (`pn-provider=unifiedpush;pn-prid=...`) for Kamailio / Flexisip / Asterisk scripts.
 - **Zero-VPN-Slot Embedded Tailscale (`tsnet`):** Connect directly to private Tailnet PBXs (`100.64.0.0/10`, `*.ts.net`) without occupying Android's `VpnService` slot.
 - **Full Audio + Video + TLS Relay:** Userspace Go bridge (`tailscale-bridge`) rewrites multi-media SDP (`m=audio` and `m=video`), maintains separate RTP + RTCP relays with explicit `a=rtcp:` negotiation, preserves all SRTP/DTLS/ZRTP SDP attributes, supports transparent `SIP over TLS` tunneling, and self-heals UDP sockets across network transitions.
 - **System Tailscale Auto-Detection:** Also detects the system Tailscale VPN app, disables public STUN for direct WireGuard media, and refreshes SIP registrations automatically.
@@ -75,6 +76,7 @@ app/src/main/java/org/novadialer/phone/
 ├── telecom/    NovaInCallService, CellularCallManager (3-layer SIP isolation), VoipConnectionService
 ├── sip/        LinphoneEngine (liblinphone GPLv3, SRTP/DTLS/ZRTP, Video, Audio Codecs + libmsamr)
 ├── messaging/  VoipMessageRepository (SQLite), VoipMessageGateway (RFC 3428 SIP MESSAGE)
+├── push/       UnifiedPushReceiver, UnifiedPushProtocol, DirectNtfyClient (SSE), PushNotificationManager
 ├── network/    EmbeddedTailscaleManager (tsnet), TailscaleMonitor
 ├── service/    UnifiedCallCoordinator, SipForegroundService, CustomRingbackManager, NothingGlyphManager
 ├── data/       SimRepository, SipAccountRepository (AES-256-GCM), SettingsRepository, UnifiedCallLogRepository
