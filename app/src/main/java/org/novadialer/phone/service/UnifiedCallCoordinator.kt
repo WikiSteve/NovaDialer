@@ -82,7 +82,8 @@ class UnifiedCallCoordinator(
     val glyphManager: NothingGlyphManager,
     private val voipMessageRepository: VoipMessageRepository? = null,
     private val embeddedTailscaleRelayProvider: (host: String, port: Int, transport: String) -> Int? = { _, _, _ -> null },
-    private val onEmbeddedTailscaleRebind: () -> Unit = {}
+    private val onEmbeddedTailscaleRebind: () -> Unit = {},
+    private val pushContactParamsProvider: () -> String? = { null }
 ) : VoipEngineListener {
 
     private val appContext = context.applicationContext
@@ -589,7 +590,8 @@ class UnifiedCallCoordinator(
                     if (acc.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(acc.domain)) {
                         onEmbeddedTailscaleRebind()
                     }
-                }
+                },
+                pushContactParamsProvider = pushContactParamsProvider
             ).also {
                 engine = it
                 engineInitError = null
@@ -709,6 +711,14 @@ class UnifiedCallCoordinator(
 
     fun onAppForeground() {
         engine?.onAppForeground()
+    }
+
+    fun onPushWakeReceived() {
+        val accounts = sipAccountRepository.getAccounts()
+        if (accounts.none { it.enabled }) return
+        val eng = ensureEngine() ?: return
+        eng.syncAccounts(accounts)
+        eng.onPushWake()
     }
 
     fun reconnectAllSip() {

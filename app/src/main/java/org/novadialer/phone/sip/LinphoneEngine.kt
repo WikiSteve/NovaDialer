@@ -83,7 +83,8 @@ class LinphoneEngine(
     context: Context,
     private val listener: VoipEngineListener,
     private val embeddedTailscaleRelayProvider: (SipAccount) -> Int? = { null },
-    private val onTransportRecovery: (SipAccount) -> Unit = {}
+    private val onTransportRecovery: (SipAccount) -> Unit = {},
+    private val pushContactParamsProvider: () -> String? = { null }
 ) {
 
     private val factory: Factory = Factory.instance()
@@ -165,8 +166,13 @@ class LinphoneEngine(
         core.setPushNotificationEnabled(false)
         core.setRegisterOnlyWhenNetworkIsUp(false)
         core.setSipTransportTimeout(10000)
+        core.isAdaptiveRateControlEnabled = true
         core.config.setBool("sip", "use_rport", true)
         core.config.setBool("sip", "guess_hostname", true)
+        core.config.setBool("sip", "only_one_codec", false)
+        core.config.setBool("sip", "reinvite_on_media_change", true)
+        core.config.setBool("sip", "sdp_200_ack", false)
+        core.config.setBool("rtp", "symmetric", true)
         core.config.setInt("sip", "keepalive_period", 15000)
         core.config.setInt("sip", "reg_retry_interval", 15000)
         core.config.setBool("audio", "android_disable_audio_focus_requests", false)
@@ -181,9 +187,15 @@ class LinphoneEngine(
         core.addListener(coreListener)
         core.start()
         val videoTypes = runCatching { core.videoPayloadTypes }.getOrDefault(emptyArray())
+        // Enable standard interoperable video codecs (VP8, H264, H263/H263-1998) for Asterisk/PBX compatibility
+        val preferredVideoMimes = setOf("VP8", "H264", "H263-1998", "H263")
+        videoTypes.forEach { pt ->
+            if (pt.mimeType.uppercase() in preferredVideoMimes) {
+                runCatching { pt.enable(true) }
+            }
+        }
         if (videoTypes.isNotEmpty() && videoTypes.none { it.enabled() }) {
-            (videoTypes.firstOrNull { it.mimeType.equals("VP8", ignoreCase = true) } ?: videoTypes.first())
-                .enable(true)
+            videoTypes.first().enable(true)
         }
         val loadedCodecs = getAudioCodecs().joinToString(", ") { "${it.mimeType}/${it.clockRate}" }
         val loadedVideo = videoTypes.filter { it.enabled() }.joinToString(", ") { it.mimeType }
@@ -393,10 +405,11 @@ class LinphoneEngine(
                 )
                 return@forEach
             }
-            val sig = signatureOf(acc, relayPort)
+            val contactParams = pushContactParamsProvider().orEmpty()
+            val sig = signatureOf(acc, relayPort, contactParams)
             if (signatures[acc.id] == sig && accounts.containsKey(acc.id)) return@forEach
             removeAccount(acc.id)
-            addAccount(acc, sig, relayPort)
+            addAccount(acc, sig, relayPort, contactParams)
         }
 
         wanted.values.firstOrNull()?.let { first ->
@@ -444,11 +457,35 @@ class LinphoneEngine(
         }
     }
 
+    fun onPushWake() {
+        if (core.isInBackground) {
+            runCatching { core.enterForeground() }
+        }
+        if (!core.isNetworkReachable) {
+            runCatching { core.isNetworkReachable = true }
+        }
+        accounts.forEach { (id, _) ->
+            consecutive503Failures.remove(id)
+            cancelRecovery(id)
+            accountMeta[id]?.let { meta ->
+                if (meta.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(meta.domain)) {
+                    onTransportRecovery(meta)
+                }
+            }
+        }
+        core.refreshRegisters()
+    }
+
     fun removeAll() {
         accounts.keys.toList().forEach { removeAccount(it) }
     }
 
-    private fun addAccount(acc: SipAccount, sig: String, embeddedRelayPort: Int? = null) {
+    private fun addAccount(
+        acc: SipAccount,
+        sig: String,
+        embeddedRelayPort: Int? = null,
+        contactUriParams: String = ""
+    ) {
         val domain = acc.domain.trim()
         val user = acc.cleanUser
         val serverUri = if (embeddedRelayPort != null && embeddedRelayPort > 0) {
@@ -486,6 +523,9 @@ class LinphoneEngine(
         params.expires = acc.registerExpirySec.coerceIn(60, 120)
         params.setPushNotificationAllowed(false)
         params.isOutboundProxyEnabled = true
+        if (contactUriParams.isNotBlank()) {
+            params.contactUriParameters = contactUriParams
+        }
 
         val isTailnet = acc.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(domain)
         if (!isLocalAddress(domain) && !isTailnet) {
@@ -918,10 +958,8 @@ class LinphoneEngine(
                     log("Remote peer requested video upgrade")
                     emitVideoState(key, call, incomingVideoOffer = true)
                 } else {
-                    runCatching {
-                        val params = core.createCallParams(call)
-                        if (params != null) call.acceptUpdate(params)
-                    }
+                    // Accept Asterisk/PBX mid-call codec renegotiation (e.g. G722 -> PCMA) or media updates
+                    runCatching { call.acceptUpdate(null) }
                     emitVideoState(key, call, incomingVideoOffer = false)
                 }
             }
@@ -1036,11 +1074,15 @@ class LinphoneEngine(
             }
         }
 
-    private fun signatureOf(acc: SipAccount, embeddedRelayPort: Int? = null): String = listOf(
+    private fun signatureOf(
+        acc: SipAccount,
+        embeddedRelayPort: Int? = null,
+        contactUriParams: String = ""
+    ): String = listOf(
         acc.cleanUser, acc.authUsername.trim(), acc.password, acc.domain.trim(), acc.port,
         acc.outboundProxy.trim(), acc.transport.name, acc.displayName, acc.registerExpirySec,
         acc.useEmbeddedTailscale, acc.mediaEncryption.name, acc.mediaEncryptionMandatory,
-        embeddedRelayPort ?: 0
+        embeddedRelayPort ?: 0, contactUriParams
     ).joinToString("|")
 
     private fun isLocalAddress(host: String): Boolean {

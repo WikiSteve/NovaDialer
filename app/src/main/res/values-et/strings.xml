@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">Võrdle seda turvakoodi valjusti teise osapoolega. Kui see kattub, on kõne otspunktkrüpteeritud.</string>
     <string name="zrtp_verify_confirm">Kood kattub</string>
     <string name="zrtp_verify_reject">Ei kattu</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">Push-äratus (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">Keelatud • Ilma GMS / Firebaseita</string>
+    <string name="push_status_active">Aktiivne</string>
+    <string name="push_copy_endpoint">Kopeeri URL</string>
+    <string name="push_endpoint_copied">Push-lõpp-punkt kopeeritud</string>
+    <string name="push_test_wake">Testi</string>
+    <string name="push_test_triggered">Push-äratus käivitatud</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">Ärata SIP sissetulevate kõnede jaoks ilma Google Play teenusteta. Kasuta UnifiedPushi või oma ntfy-serverit.</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">Otse ntfy</string>
+    <string name="push_distributor_label">UnifiedPush levitaja</string>
+    <string name="push_no_distributors">UnifiedPush levitajat ei leitud (nt ntfy, Sunup). Paigalda see või vali Otse ntfy.</string>
+    <string name="push_ntfy_server_hint">ntfy serveri URL (nt https://ntfy.example.com)</string>
+    <string name="push_ntfy_topic_hint">Teema (Topic)</string>
+    <string name="push_ntfy_token_hint">Ligipääsutõend (valikuline)</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">Lisa push-aadress SIP REGISTER Contact päisesse (Kamailio / Flexisip / Asterisk)</string>
 </resources>

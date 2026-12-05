@@ -12,7 +12,10 @@ import org.novadialer.phone.model.DialpadCallButtonMode
 import org.novadialer.phone.model.DialpadSkin
 import org.novadialer.phone.model.ListTapBehavior
 import org.novadialer.phone.model.ThemeMode
+import org.novadialer.phone.push.PushConfigHelper
+import org.novadialer.phone.push.PushMode
 import org.novadialer.phone.routing.RoutingPolicy
+import java.util.UUID
 
 @Immutable
 data class AppSettings(
@@ -33,7 +36,14 @@ data class AppSettings(
     val customRingbackName: String? = null,
     val embeddedTailscaleEnabled: Boolean = false,
     val embeddedTailscaleHostname: String = "novadialer",
-    val embeddedTailscaleControlUrl: String = ""
+    val embeddedTailscaleControlUrl: String = "",
+    val pushEnabled: Boolean = false,
+    val pushMode: PushMode = PushMode.UNIFIED_PUSH,
+    val pushDistributorPackage: String = "",
+    val pushUnifiedEndpoint: String = "",
+    val pushNtfyServerUrl: String = "https://ntfy.sh",
+    val pushNtfyTopic: String = "",
+    val pushRfc8599Enabled: Boolean = false
 ) {
     val routingPolicy: RoutingPolicy
         get() = RoutingPolicy(
@@ -86,7 +96,16 @@ class SettingsRepository(context: Context) {
         customRingbackName = prefs.getString(KEY_RINGBACK_NAME, null),
         embeddedTailscaleEnabled = prefs.getBoolean(KEY_EMBEDDED_TS_ENABLED, false),
         embeddedTailscaleHostname = prefs.getString(KEY_EMBEDDED_TS_HOSTNAME, "novadialer").orEmpty().ifBlank { "novadialer" },
-        embeddedTailscaleControlUrl = prefs.getString(KEY_EMBEDDED_TS_CONTROL_URL, "").orEmpty()
+        embeddedTailscaleControlUrl = prefs.getString(KEY_EMBEDDED_TS_CONTROL_URL, "").orEmpty(),
+        pushEnabled = prefs.getBoolean(KEY_PUSH_ENABLED, false),
+        pushMode = runCatching {
+            PushMode.valueOf(prefs.getString(KEY_PUSH_MODE, PushMode.UNIFIED_PUSH.name) ?: PushMode.UNIFIED_PUSH.name)
+        }.getOrDefault(PushMode.UNIFIED_PUSH),
+        pushDistributorPackage = prefs.getString(KEY_PUSH_DISTRIBUTOR, "").orEmpty(),
+        pushUnifiedEndpoint = prefs.getString(KEY_PUSH_UNIFIED_ENDPOINT, "").orEmpty(),
+        pushNtfyServerUrl = prefs.getString(KEY_PUSH_NTFY_SERVER_URL, "https://ntfy.sh").orEmpty().ifBlank { "https://ntfy.sh" },
+        pushNtfyTopic = prefs.getString(KEY_PUSH_NTFY_TOPIC, "").orEmpty(),
+        pushRfc8599Enabled = prefs.getBoolean(KEY_PUSH_RFC8599, false)
     )
 
     fun setThemeMode(mode: ThemeMode) {
@@ -192,6 +211,60 @@ class SettingsRepository(context: Context) {
         )
     }
 
+    fun setPushEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PUSH_ENABLED, enabled).apply()
+        _settings.value = _settings.value.copy(pushEnabled = enabled)
+    }
+
+    fun setPushMode(mode: PushMode) {
+        prefs.edit().putString(KEY_PUSH_MODE, mode.name).apply()
+        _settings.value = _settings.value.copy(pushMode = mode)
+    }
+
+    fun setPushDistributorPackage(pkg: String) {
+        val clean = pkg.trim()
+        prefs.edit().putString(KEY_PUSH_DISTRIBUTOR, clean).apply()
+        _settings.value = _settings.value.copy(pushDistributorPackage = clean)
+    }
+
+    fun setPushUnifiedEndpoint(endpoint: String) {
+        val clean = endpoint.trim()
+        prefs.edit().putString(KEY_PUSH_UNIFIED_ENDPOINT, clean).apply()
+        _settings.value = _settings.value.copy(pushUnifiedEndpoint = clean)
+    }
+
+    fun setPushNtfyConfig(serverUrl: String, topic: String) {
+        val cleanServer = PushConfigHelper.normalizeNtfyServerUrl(serverUrl).ifBlank { serverUrl.trim() }
+        val cleanTopic = PushConfigHelper.sanitizeNtfyTopic(topic)
+        prefs.edit()
+            .putString(KEY_PUSH_NTFY_SERVER_URL, cleanServer)
+            .putString(KEY_PUSH_NTFY_TOPIC, cleanTopic)
+            .apply()
+        _settings.value = _settings.value.copy(
+            pushNtfyServerUrl = cleanServer,
+            pushNtfyTopic = cleanTopic
+        )
+    }
+
+    fun setPushNtfyTopic(topic: String) {
+        val cleanTopic = PushConfigHelper.sanitizeNtfyTopic(topic)
+        prefs.edit().putString(KEY_PUSH_NTFY_TOPIC, cleanTopic).apply()
+        _settings.value = _settings.value.copy(pushNtfyTopic = cleanTopic)
+    }
+
+    fun setPushRfc8599Enabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PUSH_RFC8599, enabled).apply()
+        _settings.value = _settings.value.copy(pushRfc8599Enabled = enabled)
+    }
+
+    fun getOrCreatePushToken(): String {
+        val existing = prefs.getString(KEY_PUSH_UP_TOKEN, null)
+        if (!existing.isNullOrBlank()) return existing
+        val created = UUID.randomUUID().toString()
+        prefs.edit().putString(KEY_PUSH_UP_TOKEN, created).apply()
+        return created
+    }
+
     companion object {
         private const val PREFS_NAME = "novadialer_settings"
         private const val KEY_THEME_MODE = "theme_mode"
@@ -212,5 +285,13 @@ class SettingsRepository(context: Context) {
         private const val KEY_EMBEDDED_TS_ENABLED = "embedded_ts_enabled"
         private const val KEY_EMBEDDED_TS_HOSTNAME = "embedded_ts_hostname"
         private const val KEY_EMBEDDED_TS_CONTROL_URL = "embedded_ts_control_url"
+        private const val KEY_PUSH_ENABLED = "push_enabled"
+        private const val KEY_PUSH_MODE = "push_mode"
+        private const val KEY_PUSH_DISTRIBUTOR = "push_distributor_pkg"
+        private const val KEY_PUSH_UNIFIED_ENDPOINT = "push_unified_endpoint"
+        private const val KEY_PUSH_NTFY_SERVER_URL = "push_ntfy_server_url"
+        private const val KEY_PUSH_NTFY_TOPIC = "push_ntfy_topic"
+        private const val KEY_PUSH_RFC8599 = "push_rfc8599_enabled"
+        private const val KEY_PUSH_UP_TOKEN = "push_up_token"
     }
 }

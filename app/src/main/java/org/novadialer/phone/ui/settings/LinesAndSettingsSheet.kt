@@ -1,5 +1,8 @@
 package org.novadialer.phone.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -33,10 +36,12 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
@@ -88,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.StateFlow
+import org.novadialer.phone.NovaDialerApp
 import org.novadialer.phone.R
 import org.novadialer.phone.data.AppSettings
 import org.novadialer.phone.model.AccountStatus
@@ -108,6 +114,10 @@ import org.novadialer.phone.network.EmbeddedTailscaleState
 import org.novadialer.phone.network.EmbeddedTailscaleStatus
 import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.network.TailscaleStatus
+import org.novadialer.phone.push.PushConfigHelper
+import org.novadialer.phone.push.PushMode
+import org.novadialer.phone.push.UnifiedPushProtocol
+import org.novadialer.phone.service.SipForegroundService
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -159,6 +169,9 @@ fun LinesAndSettingsSheet(
     var showSipLogs by remember { mutableStateOf(false) }
     var showFaq by remember { mutableStateOf(false) }
     var showEmbeddedTsConfig by remember { mutableStateOf(false) }
+    var showPushConfig by remember { mutableStateOf(false) }
+    val app = remember { NovaDialerApp.instance }
+    val pushRuntimeState by app.pushNotificationManager.state.collectAsState()
     var audioCodecsForDialog by remember { mutableStateOf<List<AudioCodecInfo>?>(null) }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -392,6 +405,126 @@ fun LinesAndSettingsSheet(
                                 }
                                 TextButton(onClick = onOpenTailscale) {
                                     Text(stringResource(R.string.tailscale_open))
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            // ================= PUSH NOTIFICATIONS (UNIFIEDPUSH / NTFY) =================
+            item(key = "push_card", contentType = "push_card") {
+                val pushActive = settings.pushEnabled
+                val pushColor = when {
+                    pushActive && pushRuntimeState.connected -> Color(0xFF34A853)
+                    pushActive -> Color(0xFFFBBC04)
+                    else -> MaterialTheme.colorScheme.outline
+                }
+                val displayEndpoint = pushRuntimeState.endpointUrl.ifBlank {
+                    app.pushNotificationManager.currentDisplayEndpoint()
+                }
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = if (pushActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(pushColor)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.push_card_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                val subtitleText = when {
+                                    !pushActive -> stringResource(R.string.push_status_disabled)
+                                    pushRuntimeState.statusDetail.isNotBlank() ->
+                                        "${if (settings.pushMode == PushMode.DIRECT_NTFY) "ntfy" else "UnifiedPush"} • ${pushRuntimeState.statusDetail}"
+                                    else -> stringResource(R.string.push_status_active)
+                                }
+                                Text(
+                                    text = subtitleText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Switch(
+                                checked = settings.pushEnabled,
+                                onCheckedChange = { enabled ->
+                                    app.settingsRepository.setPushEnabled(enabled)
+                                    if (enabled) {
+                                        SipForegroundService.start(context)
+                                    }
+                                    app.pushNotificationManager.startOrUpdate()
+                                    if (settings.pushRfc8599Enabled) {
+                                        app.callCoordinator.syncSipAccounts(sipAccounts)
+                                    }
+                                }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showPushConfig = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(stringResource(R.string.ts_embedded_configure))
+                            }
+                            if (displayEndpoint.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Push Endpoint", displayEndpoint))
+                                        Toast.makeText(context, R.string.push_endpoint_copied, Toast.LENGTH_SHORT).show()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(stringResource(R.string.push_copy_endpoint))
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (pushActive) {
+                                TextButton(
+                                    onClick = {
+                                        app.pushNotificationManager.handleIncomingPushWake("Test", "manual")
+                                        Toast.makeText(context, R.string.push_test_triggered, Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.push_test_wake))
                                 }
                             }
                         }
@@ -1101,6 +1234,196 @@ fun LinesAndSettingsSheet(
                     TextButton(onClick = { showEmbeddedTsConfig = false }) {
                         Text(stringResource(R.string.cancel))
                     }
+                }
+            }
+        )
+    }
+
+    // UnifiedPush / Direct ntfy Configuration Dialog
+    if (showPushConfig) {
+        val distributors = remember { UnifiedPushProtocol.discoverDistributors(context) }
+        var mode by remember { mutableStateOf(settings.pushMode) }
+        var selectedDistributor by remember {
+            mutableStateOf(
+                settings.pushDistributorPackage.ifBlank {
+                    distributors.firstOrNull()?.packageName.orEmpty()
+                }
+            )
+        }
+        var ntfyServer by remember { mutableStateOf(settings.pushNtfyServerUrl.ifBlank { "https://ntfy.sh" }) }
+        var ntfyTopic by remember {
+            mutableStateOf(
+                settings.pushNtfyTopic.ifBlank { PushConfigHelper.generateRandomTopic() }
+            )
+        }
+        var ntfyToken by remember { mutableStateOf(app.sipAccountRepository.getNtfyAuthToken()) }
+        var showNtfyToken by remember { mutableStateOf(false) }
+        var rfc8599 by remember { mutableStateOf(settings.pushRfc8599Enabled) }
+
+        val previewEndpoint = when (mode) {
+            PushMode.UNIFIED_PUSH -> settings.pushUnifiedEndpoint
+            PushMode.DIRECT_NTFY -> PushConfigHelper.buildDirectNtfyEndpoint(ntfyServer, ntfyTopic)
+        }
+
+        AlertDialog(
+            onDismissRequest = { showPushConfig = false },
+            title = { Text(stringResource(R.string.push_config_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.push_config_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = mode == PushMode.UNIFIED_PUSH,
+                            onClick = { mode = PushMode.UNIFIED_PUSH },
+                            label = { Text(stringResource(R.string.push_mode_unified)) }
+                        )
+                        FilterChip(
+                            selected = mode == PushMode.DIRECT_NTFY,
+                            onClick = { mode = PushMode.DIRECT_NTFY },
+                            label = { Text(stringResource(R.string.push_mode_direct_ntfy)) }
+                        )
+                    }
+
+                    if (mode == PushMode.UNIFIED_PUSH) {
+                        Text(
+                            text = stringResource(R.string.push_distributor_label),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        if (distributors.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.push_no_distributors),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        } else {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                distributors.forEach { dist ->
+                                    FilterChip(
+                                        selected = selectedDistributor == dist.packageName,
+                                        onClick = { selectedDistributor = dist.packageName },
+                                        label = { Text(dist.label, maxLines = 1) }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = ntfyServer,
+                            onValueChange = { ntfyServer = it },
+                            label = { Text(stringResource(R.string.push_ntfy_server_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = ntfyTopic,
+                            onValueChange = { ntfyTopic = PushConfigHelper.sanitizeNtfyTopic(it) },
+                            label = { Text(stringResource(R.string.push_ntfy_topic_hint)) },
+                            singleLine = true,
+                            trailingIcon = {
+                                IconButton(onClick = { ntfyTopic = PushConfigHelper.generateRandomTopic() }) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = null)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = ntfyToken,
+                            onValueChange = { ntfyToken = it },
+                            label = { Text(stringResource(R.string.push_ntfy_token_hint)) },
+                            singleLine = true,
+                            visualTransformation = if (showNtfyToken) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showNtfyToken = !showNtfyToken }) {
+                                    Icon(
+                                        imageVector = if (showNtfyToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = null
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    if (previewEndpoint.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = previewEndpoint,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        textDirection = TextDirection.Ltr
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                IconButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Push Endpoint", previewEndpoint))
+                                        Toast.makeText(context, R.string.push_endpoint_copied, Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    SettingSwitchRow(
+                        title = stringResource(R.string.push_rfc8599_title),
+                        subtitle = stringResource(R.string.push_rfc8599_subtitle),
+                        checked = rfc8599,
+                        onCheckedChange = { rfc8599 = it }
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val prevDist = settings.pushDistributorPackage
+                    if (mode == PushMode.UNIFIED_PUSH && prevDist.isNotBlank() && prevDist != selectedDistributor) {
+                        app.pushNotificationManager.unregisterUnifiedPushIfNeeded(prevDist)
+                    }
+                    app.settingsRepository.setPushMode(mode)
+                    if (mode == PushMode.UNIFIED_PUSH) {
+                        app.settingsRepository.setPushDistributorPackage(selectedDistributor)
+                    } else {
+                        app.settingsRepository.setPushNtfyConfig(ntfyServer, ntfyTopic)
+                        app.sipAccountRepository.setNtfyAuthToken(ntfyToken)
+                    }
+                    app.settingsRepository.setPushRfc8599Enabled(rfc8599)
+                    if (settings.pushEnabled) {
+                        SipForegroundService.start(context)
+                        app.pushNotificationManager.startOrUpdate()
+                    }
+                    app.callCoordinator.syncSipAccounts(sipAccounts)
+                    showPushConfig = false
+                }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPushConfig = false }) {
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )

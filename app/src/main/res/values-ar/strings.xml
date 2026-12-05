@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">قارن هذا الرمز بصوت عالٍ مع الطرف الآخر. إذا تطابق، فمكالمتك مشفرة بالكامل.</string>
     <string name="zrtp_verify_confirm">الرمز مطابق</string>
     <string name="zrtp_verify_reject">غير مطابق</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">إيقاظ فوري (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">معطل • بدون GMS أو Firebase</string>
+    <string name="push_status_active">نشط</string>
+    <string name="push_copy_endpoint">نسخ الرابط</string>
+    <string name="push_endpoint_copied">تم نسخ رابط الإشعارات</string>
+    <string name="push_test_wake">اختبار</string>
+    <string name="push_test_triggered">تم تشغيل إيقاظ Push</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">إيقاظ SIP للمكالمات الواردة بدون خدمات Google Play. استخدم موزع UnifiedPush أو خادم ntfy الخاص بك.</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">ntfy مباشر</string>
+    <string name="push_distributor_label">موزع UnifiedPush</string>
+    <string name="push_no_distributors">لم يتم العثور على موزع UnifiedPush (مثل ntfy أو Sunup). قم بتثبيت واحد أو استخدم ntfy مباشر.</string>
+    <string name="push_ntfy_server_hint">رابط خادم ntfy (مثال https://ntfy.example.com)</string>
+    <string name="push_ntfy_topic_hint">الموضوع (Topic)</string>
+    <string name="push_ntfy_token_hint">رمز الوصول (اختياري)</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">تضمين رابط الإشعارات في SIP REGISTER Contact لـ Kamailio / Flexisip / Asterisk</string>
 </resources>

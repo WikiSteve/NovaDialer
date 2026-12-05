@@ -74,11 +74,16 @@ class SipForegroundService : Service() {
 
         val app = NovaDialerApp.instance
         app.embeddedTailscaleManager.startIfEnabled()
+        app.pushNotificationManager.startOrUpdate()
         scope.launch {
             app.sipAccountRepository.accounts.collectLatest { accounts ->
                 app.callCoordinator.syncSipAccounts(accounts)
-                val tsEnabled = app.settingsRepository.current.embeddedTailscaleEnabled
-                if (!tsEnabled && accounts.none { it.enabled } && app.callCoordinator.callState.value.primaryCall?.transportType != CallTransportType.SIP) {
+                val cfg = app.settingsRepository.current
+                val tsEnabled = cfg.embeddedTailscaleEnabled
+                val directPushEnabled = cfg.pushEnabled && cfg.pushMode == org.novadialer.phone.push.PushMode.DIRECT_NTFY
+                if (!tsEnabled && !directPushEnabled && accounts.none { it.enabled } &&
+                    app.callCoordinator.callState.value.primaryCall?.transportType != CallTransportType.SIP
+                ) {
                     stopSelf()
                 }
             }
@@ -89,9 +94,24 @@ class SipForegroundService : Service() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep SIP registrations alive when the user swipes the app from Recents (e.g. Motorola / Android 12-15)
+        val app = NovaDialerApp.instance
+        val cfg = app.settingsRepository.current
+        val shouldStayAlive = app.sipAccountRepository.getAccounts().any { it.enabled } ||
+            cfg.embeddedTailscaleEnabled ||
+            (cfg.pushEnabled && cfg.pushMode == org.novadialer.phone.push.PushMode.DIRECT_NTFY)
+        if (shouldStayAlive) {
+            start(applicationContext)
+            updateStatusNotification(applicationContext)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
         releaseWifiLock()
+        NovaDialerApp.instance.pushNotificationManager.stop()
         NovaDialerApp.instance.embeddedTailscaleManager.stop()
         NovaDialerApp.instance.callCoordinator.stopAllSip()
         scope.cancel()

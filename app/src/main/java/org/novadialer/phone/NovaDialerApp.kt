@@ -10,6 +10,8 @@ import org.novadialer.phone.data.UnifiedCallLogRepository
 import org.novadialer.phone.messaging.VoipMessageRepository
 import org.novadialer.phone.network.EmbeddedTailscaleManager
 import org.novadialer.phone.network.TailscaleMonitor
+import org.novadialer.phone.push.PushConfigHelper
+import org.novadialer.phone.push.PushNotificationManager
 import org.novadialer.phone.service.NothingGlyphManager
 import org.novadialer.phone.service.UnifiedCallCoordinator
 import org.novadialer.phone.telecom.CellularCallManager
@@ -31,6 +33,8 @@ class NovaDialerApp : Application() {
     lateinit var tailscaleMonitor: TailscaleMonitor
         private set
     lateinit var embeddedTailscaleManager: EmbeddedTailscaleManager
+        private set
+    lateinit var pushNotificationManager: PushNotificationManager
         private set
     lateinit var callCoordinator: UnifiedCallCoordinator
         private set
@@ -73,6 +77,28 @@ class NovaDialerApp : Application() {
                 }
             }
         )
+        pushNotificationManager = PushNotificationManager(
+            context = this,
+            settingsRepository = settingsRepository,
+            sipAccountRepository = sipAccountRepository,
+            logSink = { line ->
+                if (::callCoordinator.isInitialized) callCoordinator.onSipLog(line)
+            },
+            onEndpointChanged = {
+                if (::callCoordinator.isInitialized && settingsRepository.current.pushRfc8599Enabled) {
+                    callCoordinator.syncSipAccounts(sipAccountRepository.getAccounts())
+                }
+            },
+            onWakeSip = { _, _ ->
+                if (settingsRepository.current.embeddedTailscaleEnabled) {
+                    embeddedTailscaleManager.startIfEnabled()
+                    embeddedTailscaleManager.rebindRelays()
+                }
+                if (::callCoordinator.isInitialized) {
+                    callCoordinator.onPushWakeReceived()
+                }
+            }
+        )
         callCoordinator = UnifiedCallCoordinator(
             context = this,
             simRepository = simRepository,
@@ -86,6 +112,11 @@ class NovaDialerApp : Application() {
             },
             onEmbeddedTailscaleRebind = {
                 embeddedTailscaleManager.rebindRelays()
+            },
+            pushContactParamsProvider = {
+                pushNotificationManager.currentRfc8599Endpoint()?.let { ep ->
+                    PushConfigHelper.buildRfc8599ContactUriParams(ep)
+                }
             }
         )
         val mainHandler = Handler(Looper.getMainLooper())

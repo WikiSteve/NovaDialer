@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">このセキュリティコードを相手と声に出して照合してください。一致すればエンドツーエンドで暗号化されています。</string>
     <string name="zrtp_verify_confirm">一致する</string>
     <string name="zrtp_verify_reject">一致しない</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">プッシュ起動 (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">無効 • GMS / Firebase なし</string>
+    <string name="push_status_active">有効</string>
+    <string name="push_copy_endpoint">URLをコピー</string>
+    <string name="push_endpoint_copied">プッシュURLをコピーしました</string>
+    <string name="push_test_wake">テスト</string>
+    <string name="push_test_triggered">プッシュ起動を実行しました</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">Google Play サービスなしで着信時に SIP を起動します。UnifiedPush ディストリビューターまたは独自の ntfy サーバーを使用します。</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">直接 ntfy</string>
+    <string name="push_distributor_label">UnifiedPush ディストリビューター</string>
+    <string name="push_no_distributors">UnifiedPush ディストリビューターが見つかりません（ntfy、Sunup など）。インストールするか「直接 ntfy」を選択してください。</string>
+    <string name="push_ntfy_server_hint">ntfy サーバーURL（例: https://ntfy.example.com）</string>
+    <string name="push_ntfy_topic_hint">トピック</string>
+    <string name="push_ntfy_token_hint">アクセストークン（任意）</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">Kamailio / Flexisip / Asterisk 向けに SIP REGISTER Contact へプッシュURLを含める</string>
 </resources>

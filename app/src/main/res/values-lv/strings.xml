@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">Salīdziniet šo drošības kodu skaļi ar sarunu biedru. Ja tas sakrīt, zvans ir pilnībā šifrēts.</string>
     <string name="zrtp_verify_confirm">Kods sakrīt</string>
     <string name="zrtp_verify_reject">Nesakrīt</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">Push pamodināšana (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">Izslēgts • Bez GMS un Firebase</string>
+    <string name="push_status_active">Aktīvs</string>
+    <string name="push_copy_endpoint">Kopēt URL</string>
+    <string name="push_endpoint_copied">Push adrese nokopēta</string>
+    <string name="push_test_wake">Tests</string>
+    <string name="push_test_triggered">Push pamodināšana palaista</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">Pamodiniet SIP ienākošajiem zvaniem bez Google Play pakalpojumiem. Izmantojiet UnifiedPush vai savu ntfy serveri.</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">Tiešais ntfy</string>
+    <string name="push_distributor_label">UnifiedPush izplatītājs</string>
+    <string name="push_no_distributors">Nav instalēts UnifiedPush izplatītājs (piem., ntfy, Sunup). Instalējiet to vai izvēlieties Tiešais ntfy.</string>
+    <string name="push_ntfy_server_hint">ntfy servera URL (piem., https://ntfy.example.com)</string>
+    <string name="push_ntfy_topic_hint">Tēma (Topic)</string>
+    <string name="push_ntfy_token_hint">Piekļuves pilnvara (neobligāta)</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">Iekļaut push adresi SIP REGISTER Contact (Kamailio / Flexisip / Asterisk)</string>
 </resources>

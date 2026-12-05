@@ -47,9 +47,12 @@
         android:name="android.hardware.telephony"
         android:required="false" />
 
-    <!-- Android 11+ package visibility for Tailscale VPN integration -->
+    <!-- Android 11+ package visibility for Tailscale VPN & UnifiedPush distributors -->
     <queries>
         <package android:name="com.tailscale.ipn" />
+        <intent>
+            <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+        </intent>
     </queries>
 
     <application
@@ -164,6 +167,7 @@
         <service
             android:name=".service.SipForegroundService"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="phoneCall|dataSync|camera" />
 
         <receiver
@@ -177,6 +181,19 @@
         <receiver
             android:name=".service.CallActionReceiver"
             android:exported="false" />
+
+        <!-- UnifiedPush Connector Receiver (Zero GMS / Zero Firebase push wake-up) -->
+        <receiver
+            android:name=".push.UnifiedPushReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.MESSAGE" />
+                <action android:name="org.unifiedpush.android.connector.UNREGISTERED" />
+                <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT" />
+                <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Ensure Linphone's optional Firebase service is never merged (Zero GMS) -->
         <service

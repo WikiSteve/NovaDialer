@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">השווה קוד אבטחה זה בקול עם הצד השני. אם הוא תואם, השיחה מוצפנת מקצה לקצה.</string>
     <string name="zrtp_verify_confirm">הקוד תואם</string>
     <string name="zrtp_verify_reject">לא תואם</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">התעוררות Push (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">מושבת • ללא GMS ו-Firebase</string>
+    <string name="push_status_active">פעיל</string>
+    <string name="push_copy_endpoint">העתק כתובת</string>
+    <string name="push_endpoint_copied">כתובת ה-Push הועתקה</string>
+    <string name="push_test_wake">בדיקה</string>
+    <string name="push_test_triggered">התעוררות Push הופעלה</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">הערת SIP לשיחות נכנסות ללא Google Play Services. השתמש במפיץ UnifiedPush או בשרת ntfy עצמי.</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">ntfy ישיר</string>
+    <string name="push_distributor_label">מפיץ UnifiedPush</string>
+    <string name="push_no_distributors">לא נמצא מפיץ UnifiedPush (כגון ntfy או Sunup). התקן מפיץ או בחר ntfy ישיר.</string>
+    <string name="push_ntfy_server_hint">כתובת שרת ntfy (לדוגמה https://ntfy.example.com)</string>
+    <string name="push_ntfy_topic_hint">נושא (Topic)</string>
+    <string name="push_ntfy_token_hint">אסימון גישה (אופציונלי)</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">כלול כתובת Push ב-SIP REGISTER Contact עבור Kamailio / Flexisip / Asterisk</string>
 </resources>

@@ -280,4 +280,24 @@
     <string name="zrtp_dialog_body">Compare this security code aloud with the other person. If it matches, your call is end-to-end encrypted.</string>
     <string name="zrtp_verify_confirm">Code matches</string>
     <string name="zrtp_verify_reject">Mismatch</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">Push Wake-Up (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">Disabled • Zero GMS / no Firebase</string>
+    <string name="push_status_active">Active</string>
+    <string name="push_copy_endpoint">Copy URL</string>
+    <string name="push_endpoint_copied">Push endpoint URL copied</string>
+    <string name="push_test_wake">Test</string>
+    <string name="push_test_triggered">Push wake-up triggered</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">Wake SIP on incoming calls without Google Play Services. Use an installed UnifiedPush distributor or connect directly to your own ntfy server.</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">Direct ntfy</string>
+    <string name="push_distributor_label">UnifiedPush distributor</string>
+    <string name="push_no_distributors">No UnifiedPush distributor installed (e.g. ntfy, Sunup). Install one or switch to Direct ntfy.</string>
+    <string name="push_ntfy_server_hint">ntfy server URL (e.g. https://ntfy.example.com)</string>
+    <string name="push_ntfy_topic_hint">Topic</string>
+    <string name="push_ntfy_token_hint">Access token (optional)</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">Include push endpoint in SIP REGISTER Contact for Kamailio / Flexisip / Asterisk scripts</string>
 </resources>

@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">Звірте цей код вголос зі співрозмовником. Якщо він збігається, дзвінок захищено наскрізним шифруванням.</string>
     <string name="zrtp_verify_confirm">Код збігається</string>
     <string name="zrtp_verify_reject">Не збігається</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">Push-пробудження (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">Вимкнено • Без GMS і Firebase</string>
+    <string name="push_status_active">Активно</string>
+    <string name="push_copy_endpoint">Копіювати URL</string>
+    <string name="push_endpoint_copied">URL push-ендпоінта скопійовано</string>
+    <string name="push_test_wake">Тест</string>
+    <string name="push_test_triggered">Тестове пробудження запущено</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">Пробудження SIP для вхідних дзвінків без Google Play Services. Використовуйте UnifiedPush або власний сервер ntfy.</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">Прямий ntfy</string>
+    <string name="push_distributor_label">Дистриб’ютор UnifiedPush</string>
+    <string name="push_no_distributors">Дистриб’ютор UnifiedPush не знайдено (ntfy, Sunup). Встановіть його або оберіть «Прямий ntfy».</string>
+    <string name="push_ntfy_server_hint">URL сервера ntfy (напр. https://ntfy.example.com)</string>
+    <string name="push_ntfy_topic_hint">Топік</string>
+    <string name="push_ntfy_token_hint">Токен доступу (необов’язково)</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">Додавати push URL у SIP REGISTER Contact для Kamailio / Flexisip / Asterisk</string>
 </resources>

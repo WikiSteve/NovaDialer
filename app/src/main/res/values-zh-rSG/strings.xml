@@ -267,4 +267,24 @@
     <string name="zrtp_dialog_body">请与对方口头核对此安全码。如果一致，说明通话已受端到端加密保护。</string>
     <string name="zrtp_verify_confirm">验证码一致</string>
     <string name="zrtp_verify_reject">不一致</string>
+
+    <!-- Push Wake-Up (UnifiedPush / ntfy) -->
+    <string name="push_card_title">推送唤醒 (UnifiedPush / ntfy)</string>
+    <string name="push_status_disabled">已禁用 • 无 GMS / 无 Firebase</string>
+    <string name="push_status_active">已启用</string>
+    <string name="push_copy_endpoint">复制 URL</string>
+    <string name="push_endpoint_copied">已复制推送端点 URL</string>
+    <string name="push_test_wake">测试</string>
+    <string name="push_test_triggered">已触发推送唤醒</string>
+    <string name="push_config_title">UnifiedPush / ntfy</string>
+    <string name="push_config_subtitle">无需 Google Play 服务即可在来电时唤醒 SIP。可使用已安装的 UnifiedPush 分发器，或直连自建 ntfy 服务器。</string>
+    <string name="push_mode_unified">UnifiedPush</string>
+    <string name="push_mode_direct_ntfy">直连 ntfy</string>
+    <string name="push_distributor_label">UnifiedPush 分发器</string>
+    <string name="push_no_distributors">未找到 UnifiedPush 分发器（如 ntfy、Sunup）。请安装分发器或切换至「直连 ntfy」。</string>
+    <string name="push_ntfy_server_hint">ntfy 服务器 URL（如 https://ntfy.example.com）</string>
+    <string name="push_ntfy_topic_hint">主题 (Topic)</string>
+    <string name="push_ntfy_token_hint">访问令牌（可选）</string>
+    <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
+    <string name="push_rfc8599_subtitle">在 SIP REGISTER Contact 中附带推送端点（兼容 Kamailio / Flexisip / Asterisk）</string>
 </resources>

@@ -70,6 +70,20 @@ class SipAccountRepository(context: Context) {
         }
     }
 
+    fun getNtfyAuthToken(): String {
+        val raw = prefs.getString(KEY_NTFY_AUTH_TOKEN_ENC, null) ?: return ""
+        return decrypt(raw).orEmpty()
+    }
+
+    fun setNtfyAuthToken(token: String) {
+        val trimmed = token.trim()
+        if (trimmed.isEmpty()) {
+            prefs.edit().remove(KEY_NTFY_AUTH_TOKEN_ENC).apply()
+        } else {
+            prefs.edit().putString(KEY_NTFY_AUTH_TOKEN_ENC, encrypt(trimmed)).apply()
+        }
+    }
+
     private fun persistAccounts(list: List<SipAccount>) {
         val array = JSONArray()
         list.forEach { acc ->
@@ -201,6 +215,7 @@ class SipAccountRepository(context: Context) {
         private const val PREFS_NAME = "novadialer_sip_accounts"
         private const val KEY_ACCOUNTS_ENC = "accounts_enc"
         private const val KEY_TS_AUTH_KEY_ENC = "ts_auth_key_enc"
+        private const val KEY_NTFY_AUTH_TOKEN_ENC = "ntfy_auth_token_enc"
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         private const val KEY_ALIAS = "novadialer_sip_key_v1"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
