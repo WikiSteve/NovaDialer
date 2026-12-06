@@ -17,6 +17,7 @@ import android.media.RingtoneManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -205,6 +206,7 @@ class SipForegroundService : Service() {
         @Volatile
         private var activeInstance: SipForegroundService? = null
 
+        private const val TAG = "SipForegroundService"
         private const val CHANNEL_SIP_STATUS = "nova_sip_status"
         private const val CHANNEL_INCOMING_CALL = "nova_sip_incoming"
         private const val CHANNEL_ONGOING_CALL = "nova_sip_ongoing"
@@ -213,6 +215,7 @@ class SipForegroundService : Service() {
         private const val STATUS_NOTIFICATION_ID = 1001
         private const val CALL_NOTIFICATION_ID = 1002
         private const val MISSED_NOTIFICATION_ID = 1003
+        private const val ONGOING_FOREGROUND_NOTIFICATION_ID = 1004
         private const val MESSAGE_NOTIFICATION_BASE_ID = 2000
 
         fun start(context: Context) {
@@ -343,17 +346,24 @@ class SipForegroundService : Service() {
                         ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
                     }
                 } else 0
-                if (runCatching {
-                        ServiceCompat.startForeground(service, STATUS_NOTIFICATION_ID, callStyleNotif, fgsType)
-                    }.isSuccess || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && runCatching {
+                var attempt = runCatching {
+                    ServiceCompat.startForeground(service, ONGOING_FOREGROUND_NOTIFICATION_ID, callStyleNotif, fgsType)
+                }
+                if (attempt.isFailure && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    attempt = runCatching {
                         ServiceCompat.startForeground(
                             service,
-                            STATUS_NOTIFICATION_ID,
+                            ONGOING_FOREGROUND_NOTIFICATION_ID,
                             callStyleNotif,
                             ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
                         )
-                    }.isSuccess)
-                ) return
+                    }
+                }
+                if (attempt.isSuccess) return
+                // Falls through to the plain CALL_NOTIFICATION_ID notification below; make the
+                // reason visible instead of swallowing it, so a stale notification can be
+                // attributed to the right id.
+                Log.w(TAG, "showOngoingCallNotification: startForeground failed, using fallback", attempt.exceptionOrNull())
             }
 
             val fallback = NotificationCompat.Builder(context, CHANNEL_ONGOING_CALL)
@@ -421,12 +431,29 @@ class SipForegroundService : Service() {
         fun clearCallNotification(context: Context) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel(CALL_NOTIFICATION_ID)
-            val service = activeInstance ?: return
+            val service = activeInstance
+            if (service == null) {
+                // No live service owns STATUS_NOTIFICATION_ID. The system removes a live
+                // service's foreground notification itself and ignores app-side cancels of it,
+                // so this only ever removes an orphaned ongoing-call notification.
+                runCatching { nm.cancel(ONGOING_FOREGROUND_NOTIFICATION_ID) }
+                return
+            }
+            val statusNotif = runCatching { buildStatusNotification(context) }.getOrElse { t ->
+                Log.w(TAG, "clearCallNotification: cannot build status notification", t)
+                return
+            }
             val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
             } else 0
-            runCatching {
-                ServiceCompat.startForeground(service, STATUS_NOTIFICATION_ID, buildStatusNotification(context), fgsType)
+            val restored = runCatching {
+                ServiceCompat.startForeground(service, STATUS_NOTIFICATION_ID, statusNotif, fgsType)
+            }
+            if (restored.isSuccess) {
+                // The service owns the idle notification again. The call banner can now be removed.
+                nm.cancel(ONGOING_FOREGROUND_NOTIFICATION_ID)
+            } else {
+                Log.w(TAG, "Could not restore SIP status notification", restored.exceptionOrNull())
             }
         }
 
