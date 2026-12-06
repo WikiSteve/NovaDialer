@@ -287,4 +287,9 @@
     <string name="push_ntfy_token_hint">アクセストークン（任意）</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
     <string name="push_rfc8599_subtitle">Kamailio / Flexisip / Asterisk 向けに SIP REGISTER Contact へプッシュURLを含める</string>
+
+    <!-- Contacts & Favorites Management -->
+    <string name="contact_action_edit">連絡先を編集</string>
+    <string name="contact_action_add">連絡先に追加</string>
+    <string name="edit_favorite_title">お気に入りを編集</string>
 </resources>

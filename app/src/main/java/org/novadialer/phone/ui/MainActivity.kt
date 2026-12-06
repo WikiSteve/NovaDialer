@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Schedule
@@ -280,6 +281,8 @@ private fun NovaDialerMainScreen(
     var dialpadNumber by rememberSaveable { mutableStateOf("") }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showAddFavoriteDialog by remember { mutableStateOf(false) }
+    var editingFavorite by remember { mutableStateOf<FavoriteContact?>(null) }
+    var contactsRefreshTick by remember { mutableIntStateOf(0) }
     var activeMessageThreadKey by remember { mutableStateOf<String?>(null) }
     var showNewMessageDialog by remember { mutableStateOf(false) }
     var pendingLinePick by remember { mutableStateOf<PendingLinePick?>(null) }
@@ -402,6 +405,7 @@ private fun NovaDialerMainScreen(
                 hasPhonePermission = hasPermission(context, Manifest.permission.READ_PHONE_STATE)
                 app.simRepository.refreshSims()
                 app.callLogRepository.refreshAll()
+                contactsRefreshTick++
                 app.tailscaleMonitor.refresh(notifyIfChanged = true)
                 app.callCoordinator.onAppForeground()
             }
@@ -410,7 +414,7 @@ private fun NovaDialerMainScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(hasContactsPermission) {
+    LaunchedEffect(hasContactsPermission, contactsRefreshTick) {
         if (hasContactsPermission) {
             deviceContacts = withContext(Dispatchers.IO) { loadDeviceContacts(context) }
         }
@@ -804,6 +808,7 @@ private fun NovaDialerMainScreen(
                         )
                     },
                     onAddClick = { showAddFavoriteDialog = true },
+                    onEdit = { fav -> editingFavorite = fav },
                     onRemove = { app.callLogRepository.removeFavorite(it) }
                 )
 
@@ -840,6 +845,19 @@ private fun NovaDialerMainScreen(
                                 displayName = rec.remoteName,
                                 lastLineId = rec.lineId
                             )
+                        )
+                    },
+                    onOpenDetails = { rec ->
+                        val recDigits = rec.remoteNumber.filter { it in '0'..'9' }
+                        val matched = deviceContacts.firstOrNull { dc ->
+                            (recDigits.length >= 7 && dc.digitsOnly.endsWith(recDigits.takeLast(9))) ||
+                                dc.number.equals(rec.remoteNumber, ignoreCase = true)
+                        }
+                        selectedContactForCard = matched ?: DeviceContact(
+                            id = "recent_${rec.uniqueKey}",
+                            name = rec.remoteName.ifBlank { rec.remoteNumber },
+                            number = rec.remoteNumber,
+                            contactId = null
                         )
                     },
                     onAddFavorite = { rec ->
@@ -1089,20 +1107,36 @@ private fun NovaDialerMainScreen(
         )
     }
 
-    if (showAddFavoriteDialog) {
-        AddFavoriteDialog(
+    if (showAddFavoriteDialog || editingFavorite != null) {
+        val currentFav = editingFavorite
+        FavoriteEditorDialog(
+            existing = currentFav,
             availableLines = availableLines,
-            onAdd = { name, number, pinnedLine ->
-                app.callLogRepository.addFavorite(
-                    FavoriteContact(
-                        name = name,
-                        number = number,
-                        pinnedLineKey = pinnedLine?.storageKey.orEmpty()
+            onSave = { name, number, pinnedLine ->
+                if (currentFav != null) {
+                    app.callLogRepository.updateFavorite(
+                        currentFav.copy(
+                            name = name,
+                            number = number,
+                            pinnedLineKey = pinnedLine?.storageKey.orEmpty()
+                        )
                     )
-                )
+                } else {
+                    app.callLogRepository.addFavorite(
+                        FavoriteContact(
+                            name = name,
+                            number = number,
+                            pinnedLineKey = pinnedLine?.storageKey.orEmpty()
+                        )
+                    )
+                }
                 showAddFavoriteDialog = false
+                editingFavorite = null
             },
-            onDismiss = { showAddFavoriteDialog = false }
+            onDismiss = {
+                showAddFavoriteDialog = false
+                editingFavorite = null
+            }
         )
     }
 
@@ -1121,6 +1155,7 @@ private fun FavoritesTab(
     availableLines: AvailableLinesSnapshot,
     onCall: (FavoriteContact) -> Unit,
     onAddClick: () -> Unit,
+    onEdit: (FavoriteContact) -> Unit,
     onRemove: (Long) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -1170,6 +1205,7 @@ private fun FavoritesTab(
                         fav = fav,
                         pinnedLabel = availableLines.labelFor(fav.pinnedLineId),
                         onCall = onCall,
+                        onEdit = onEdit,
                         onRemove = onRemove
                     )
                 }
@@ -1183,6 +1219,7 @@ private fun FavoriteCard(
     fav: FavoriteContact,
     pinnedLabel: String?,
     onCall: (FavoriteContact) -> Unit,
+    onEdit: (FavoriteContact) -> Unit,
     onRemove: (Long) -> Unit
 ) {
     Card(
@@ -1196,6 +1233,19 @@ private fun FavoriteCard(
             .clickable { onCall(fav) }
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
+            IconButton(
+                onClick = { onEdit(fav) },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .size(30.dp)
+            ) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    contentDescription = stringResource(R.string.edit_favorite_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(15.dp)
+                )
+            }
             IconButton(
                 onClick = { onRemove(fav.id) },
                 modifier = Modifier
@@ -1263,6 +1313,7 @@ private fun RecentsTab(
     onClearSelection: () -> Unit,
     onDeleteSelected: () -> Unit,
     onCall: (UnifiedCallRecord) -> Unit,
+    onOpenDetails: (UnifiedCallRecord) -> Unit,
     onAddFavorite: (UnifiedCallRecord) -> Unit,
     onClearSip: () -> Unit
 ) {
@@ -1386,6 +1437,7 @@ private fun RecentsTab(
                         inSelectionMode = inSelectionMode,
                         onToggleSelect = { onToggleSelect(rec.uniqueKey) },
                         onCall = onCall,
+                        onOpenDetails = onOpenDetails,
                         onAddFavorite = onAddFavorite
                     )
                 }
@@ -1403,6 +1455,7 @@ private fun RecentRowItem(
     inSelectionMode: Boolean,
     onToggleSelect: () -> Unit,
     onCall: (UnifiedCallRecord) -> Unit,
+    onOpenDetails: (UnifiedCallRecord) -> Unit,
     onAddFavorite: (UnifiedCallRecord) -> Unit
 ) {
     val view = LocalView.current
@@ -1520,6 +1573,13 @@ private fun RecentRowItem(
             }
         }
         if (!inSelectionMode) {
+            IconButton(onClick = { onOpenDetails(rec) }) {
+                Icon(
+                    Icons.Rounded.Info,
+                    contentDescription = stringResource(R.string.contact_action_add),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             IconButton(onClick = { onAddFavorite(rec) }) {
                 Icon(
                     Icons.Rounded.StarBorder,
@@ -1647,14 +1707,15 @@ private fun ContactRowItem(
 }
 
 @Composable
-private fun AddFavoriteDialog(
+private fun FavoriteEditorDialog(
+    existing: FavoriteContact?,
     availableLines: AvailableLinesSnapshot,
-    onAdd: (name: String, number: String, pinnedLine: CallLineId?) -> Unit,
+    onSave: (name: String, number: String, pinnedLine: CallLineId?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var number by remember { mutableStateOf("") }
-    var pinnedLine by remember { mutableStateOf<CallLineId?>(null) }
+    var name by remember(existing?.id) { mutableStateOf(existing?.name.orEmpty()) }
+    var number by remember(existing?.id) { mutableStateOf(existing?.number.orEmpty()) }
+    var pinnedLine by remember(existing?.id) { mutableStateOf(existing?.pinnedLineId) }
 
     val allLineOptions: List<Pair<CallLineId?, String>> = buildList {
         add(null to stringResource(R.string.line_any_default))
@@ -1664,7 +1725,13 @@ private fun AddFavoriteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_favorite_title)) },
+        title = {
+            Text(
+                stringResource(
+                    if (existing != null) R.string.edit_favorite_title else R.string.add_favorite_title
+                )
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1718,10 +1785,10 @@ private fun AddFavoriteDialog(
                 enabled = number.isNotBlank(),
                 onClick = {
                     val cleanNum = number.trim()
-                    onAdd(name.trim().ifBlank { cleanNum }, cleanNum, pinnedLine)
+                    onSave(name.trim().ifBlank { cleanNum }, cleanNum, pinnedLine)
                 }
             ) {
-                Text(stringResource(R.string.add))
+                Text(stringResource(if (existing != null) R.string.save else R.string.add))
             }
         },
         dismissButton = {
@@ -1743,7 +1810,8 @@ private fun loadDeviceContacts(context: Context): List<DeviceContact> {
             arrayOf(
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
-                ContactsContract.CommonDataKinds.Phone.PHOTO_URI
+                ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
+                ContactsContract.CommonDataKinds.Phone.CONTACT_ID
             ),
             null,
             null,
@@ -1753,6 +1821,7 @@ private fun loadDeviceContacts(context: Context): List<DeviceContact> {
                 val name = cursor.getString(0)?.trim().orEmpty()
                 val rawNum = cursor.getString(1)?.trim().orEmpty()
                 val photo = cursor.getString(2)
+                val contactId = cursor.getLong(3)
                 if (name.isNotBlank() && rawNum.isNotBlank()) {
                     val digitsOnly = rawNum.filter { it in '0'..'9' }
                     val normalizedKey = "$name|${rawNum.filter { it in '0'..'9' || it == '+' }}"
@@ -1763,6 +1832,7 @@ private fun loadDeviceContacts(context: Context): List<DeviceContact> {
                             name = name,
                             number = rawNum,
                             photoUri = photo,
+                            contactId = contactId,
                             digitsOnly = digitsOnly,
                             t9Name = DeviceContact.toT9Key(name)
                         )

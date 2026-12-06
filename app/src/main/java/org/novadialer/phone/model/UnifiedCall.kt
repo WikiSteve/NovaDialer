@@ -118,6 +118,7 @@ data class DeviceContact(
     val name: String,
     val number: String,
     val photoUri: String? = null,
+    val contactId: Long? = null,
     val digitsOnly: String = number.filter { it.isDigit() },
     val t9Name: String = toT9Key(name)
 ) {

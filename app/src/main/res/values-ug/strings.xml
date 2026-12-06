@@ -287,4 +287,9 @@
     <string name="push_ntfy_token_hint">زىيارەت بەلگىسى (ئىختىيارى)</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
     <string name="push_rfc8599_subtitle">Kamailio / Flexisip / Asterisk ئۈچۈن SIP REGISTER Contact قا push ئادرېسىنى قوشۇش</string>
+
+    <!-- Contacts & Favorites Management -->
+    <string name="contact_action_edit">ئالاقىداشنى تەھرىرلەش</string>
+    <string name="contact_action_add">ئالاقىداشلارغا قوشۇش</string>
+    <string name="edit_favorite_title">ساقلانغاننى تەھرىرلەش</string>
 </resources>

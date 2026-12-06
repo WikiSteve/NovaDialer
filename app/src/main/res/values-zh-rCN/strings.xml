@@ -287,4 +287,9 @@
     <string name="push_ntfy_token_hint">访问令牌（可选）</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
     <string name="push_rfc8599_subtitle">在 SIP REGISTER Contact 中附带推送端点（兼容 Kamailio / Flexisip / Asterisk）</string>
+
+    <!-- Contacts & Favorites Management -->
+    <string name="contact_action_edit">编辑联系人</string>
+    <string name="contact_action_add">添加到联系人</string>
+    <string name="edit_favorite_title">编辑收藏</string>
 </resources>

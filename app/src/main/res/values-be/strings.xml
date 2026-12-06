@@ -287,4 +287,9 @@
     <string name="push_ntfy_token_hint">Токен доступу (неабавязкова)</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
     <string name="push_rfc8599_subtitle">Дадаваць push URL у SIP REGISTER Contact для Kamailio / Flexisip / Asterisk</string>
+
+    <!-- Contacts & Favorites Management -->
+    <string name="contact_action_edit">Рэдагаваць кантакт</string>
+    <string name="contact_action_add">Дадаць у кантакты</string>
+    <string name="edit_favorite_title">Рэдагаваць выбранае</string>
 </resources>

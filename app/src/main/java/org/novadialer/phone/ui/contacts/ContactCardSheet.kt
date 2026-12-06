@@ -2,10 +2,12 @@ package org.novadialer.phone.ui.contacts
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,9 +37,12 @@ import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -177,7 +182,44 @@ fun ContactCardSheet(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(10.dp))
+
+            val numericContactId = contact.contactId
+            FilledTonalButton(
+                onClick = {
+                    val intent = if (numericContactId != null) {
+                        val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, numericContactId)
+                        Intent(Intent.ACTION_EDIT).apply {
+                            setDataAndType(uri, ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                            putExtra("finishActivityOnSaveCompleted", true)
+                        }
+                    } else {
+                        Intent(ContactsContract.Intents.Insert.ACTION).apply {
+                            type = ContactsContract.RawContacts.CONTENT_TYPE
+                            putExtra(ContactsContract.Intents.Insert.PHONE, contact.number)
+                            if (contact.name.isNotBlank() && contact.name != contact.number) {
+                                putExtra(ContactsContract.Intents.Insert.NAME, contact.name)
+                            }
+                            putExtra("finishActivityOnSaveCompleted", true)
+                        }
+                    }
+                    runCatching { context.startActivity(intent) }
+                }
+            ) {
+                Icon(
+                    imageVector = if (numericContactId != null) Icons.Rounded.Edit else Icons.Rounded.PersonAdd,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(
+                        if (numericContactId != null) R.string.contact_action_edit else R.string.contact_action_add
+                    )
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
 
             // Quick Action Row: Call / SMS / Dialpad / Copy / Favorite
             Row(

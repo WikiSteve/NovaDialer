@@ -287,4 +287,9 @@
     <string name="push_ntfy_token_hint">Token de acceso (opcional)</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
     <string name="push_rfc8599_subtitle">Incluir endpoint push en SIP REGISTER Contact para Kamailio / Flexisip / Asterisk</string>
+
+    <!-- Contacts & Favorites Management -->
+    <string name="contact_action_edit">Editar contacto</string>
+    <string name="contact_action_add">Añadir a contactos</string>
+    <string name="edit_favorite_title">Editar favorito</string>
 </resources>

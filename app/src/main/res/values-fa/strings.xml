@@ -287,4 +287,9 @@
     <string name="push_ntfy_token_hint">توکن دسترسی (اختیاری)</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
     <string name="push_rfc8599_subtitle">افزودن آدرس پوش به SIP REGISTER Contact برای Kamailio / Flexisip / Asterisk</string>
+
+    <!-- Contacts & Favorites Management -->
+    <string name="contact_action_edit">ویرایش مخاطب</string>
+    <string name="contact_action_add">افزودن به مخاطبین</string>
+    <string name="edit_favorite_title">ویرایش برگزیده</string>
 </resources>

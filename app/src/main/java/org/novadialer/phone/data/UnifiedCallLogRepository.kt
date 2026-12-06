@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.provider.CallLog
+import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,8 +85,9 @@ class UnifiedCallLogRepository(
     fun refreshAll() {
         val gen = refreshGeneration.incrementAndGet()
         ioScope.launch {
-            val sipLogs = readLocalSipLogs()
-            val cellularLogs = readSystemCellularLogs()
+            val contactLookup = buildContactNameLookup()
+            val sipLogs = readLocalSipLogs().map { applyContactName(it, contactLookup) }
+            val cellularLogs = readSystemCellularLogs().map { applyContactName(it, contactLookup) }
             val merged = (sipLogs + cellularLogs)
                 .sortedByDescending { it.timestampMs }
                 .take(300)
@@ -166,14 +168,50 @@ class UnifiedCallLogRepository(
         }
     }
 
+    /**
+     * Adds a favorite or updates the existing favorite if the same normalized number/URI already exists.
+     * Prevents unlimited duplicate entries for the same phone number.
+     */
     fun addFavorite(contact: FavoriteContact) {
+        val cleanNumber = contact.number.trim()
+        if (cleanNumber.isEmpty()) return
+        val cleanName = contact.name.trim().ifBlank { cleanNumber }
         ioScope.launch {
+            val existing = readFavorites().firstOrNull {
+                canonicalFavoriteNumber(it.number) == canonicalFavoriteNumber(cleanNumber)
+            }
             val values = ContentValues().apply {
-                put("name", contact.name)
-                put("number", contact.number)
+                put("name", cleanName)
+                put("number", cleanNumber)
                 put("pinned_line_key", contact.pinnedLineKey)
             }
-            writableDatabase.insert("favorites", null, values)
+            if (existing != null) {
+                writableDatabase.update("favorites", values, "id = ?", arrayOf(existing.id.toString()))
+            } else {
+                writableDatabase.insert("favorites", null, values)
+            }
+            _favorites.value = readFavorites()
+        }
+    }
+
+    fun updateFavorite(contact: FavoriteContact) {
+        val cleanNumber = contact.number.trim()
+        if (cleanNumber.isEmpty()) return
+        val cleanName = contact.name.trim().ifBlank { cleanNumber }
+        ioScope.launch {
+            val all = readFavorites()
+            val canonical = canonicalFavoriteNumber(cleanNumber)
+            // Remove any other duplicate row with the same number if user edited number to match another favorite
+            all.filter { it.id != contact.id && canonicalFavoriteNumber(it.number) == canonical }
+                .forEach { dup ->
+                    writableDatabase.delete("favorites", "id = ?", arrayOf(dup.id.toString()))
+                }
+            val values = ContentValues().apply {
+                put("name", cleanName)
+                put("number", cleanNumber)
+                put("pinned_line_key", contact.pinnedLineKey)
+            }
+            writableDatabase.update("favorites", values, "id = ?", arrayOf(contact.id.toString()))
             _favorites.value = readFavorites()
         }
     }
@@ -182,6 +220,58 @@ class UnifiedCallLogRepository(
         ioScope.launch {
             writableDatabase.delete("favorites", "id = ?", arrayOf(id.toString()))
             _favorites.value = readFavorites()
+        }
+    }
+
+    private fun buildContactNameLookup(): Map<String, String> {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.READ_CONTACTS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return emptyMap()
+        }
+        val map = HashMap<String, String>()
+        runCatching {
+            appContext.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val number = cursor.getString(0)?.trim().orEmpty()
+                    val name = cursor.getString(1)?.trim().orEmpty()
+                    if (number.isBlank() || name.isBlank()) continue
+                    val key = canonicalFavoriteNumber(number)
+                    if (key.isNotEmpty()) {
+                        map.putIfAbsent(key, name)
+                    }
+                    val digits = number.filter { it in '0'..'9' }
+                    if (digits.length >= 7) {
+                        map.putIfAbsent("s:${digits.takeLast(9)}", name)
+                    }
+                }
+            }
+        }
+        return map
+    }
+
+    private fun applyContactName(
+        record: UnifiedCallRecord,
+        contactLookup: Map<String, String>
+    ): UnifiedCallRecord {
+        if (contactLookup.isEmpty() || record.remoteNumber.isBlank()) return record
+        val exactKey = canonicalFavoriteNumber(record.remoteNumber)
+        val digits = record.remoteNumber.filter { it in '0'..'9' }
+        val resolved = contactLookup[exactKey]
+            ?: if (digits.length >= 7) contactLookup["s:${digits.takeLast(9)}"] else null
+        return if (!resolved.isNullOrBlank() && resolved != record.remoteName) {
+            record.copy(remoteName = resolved)
+        } else {
+            record
         }
     }
 
@@ -322,5 +412,19 @@ class UnifiedCallLogRepository(
     companion object {
         private const val DB_NAME = "novadialer.db"
         private const val DB_VERSION = 1
+
+        /**
+         * Normalizes a phone number or SIP URI for favorite deduplication and contact name lookup.
+         */
+        fun canonicalFavoriteNumber(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return ""
+            val lower = trimmed.lowercase()
+            if (lower.startsWith("sip:") || lower.startsWith("sips:") || lower.contains('@')) {
+                return lower.removePrefix("sip:").removePrefix("sips:").trim()
+            }
+            val digits = trimmed.filter { it in '0'..'9' }
+            return if (digits.isNotEmpty()) digits else lower
+        }
     }
 }
