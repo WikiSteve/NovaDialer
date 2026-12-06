@@ -29,6 +29,7 @@ import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.VoipMessageStatus
 import org.novadialer.phone.network.TailscaleMonitor
 import org.novadialer.phone.routing.SipTarget
+import java.io.File
 import java.util.UUID
 import org.linphone.core.RegistrationState as LinRegState
 
@@ -151,6 +152,14 @@ class LinphoneEngine(
             runCatching { factory.mspluginsDir = nativeLibDir }
         }
         core = factory.createCore(null, null, context.applicationContext)
+        if (BuildConfig.DEBUG) {
+            val labCaFile = File(context.applicationContext.filesDir, "sip-lab-ca.pem")
+            if (labCaFile.isFile) {
+                core.setRootCa(labCaFile.absolutePath)
+                core.verifyServerCertificates(true)
+                core.verifyServerCn(true)
+            }
+        }
         core.setUserAgent("NovaDialer", "1.0")
         core.setIpv6Enabled(false)
         core.setVideoCaptureEnabled(true)
