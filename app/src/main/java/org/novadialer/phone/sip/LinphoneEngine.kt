@@ -102,6 +102,8 @@ class LinphoneEngine(
     private val remoteHeldKeys = HashSet<String>()
     private val endedKeys = HashSet<String>()
 
+    private var lastBluetoothDeviceRefresh: Long? = null
+
     private val coreListener = object : CoreListenerStub() {
         override fun onAccountRegistrationStateChanged(
             core: Core,
@@ -887,18 +889,20 @@ class LinphoneEngine(
     fun setAudioRoute(key: String?, route: AudioRoute) {
         val call = key?.let { calls[it] } ?: core.currentCall
         val currentOutput = if (call != null) call.outputAudioDevice else core.outputAudioDevice
-        val selection = SipAudioDevicePolicy.select(
-            route = route,
-            // The short list contains only one device per type and can omit the
-            // record-only half of a Bluetooth or wired headset.
-            devices = core.extendedAudioDevices.toList(),
-            typeOf = { it.type },
-            canPlay = { it.hasCapability(AudioDevice.Capabilities.CapabilityPlay) },
-            canRecord = { it.hasCapability(AudioDevice.Capabilities.CapabilityRecord) },
-            idOf = { it.id },
-            headsetKey = { it.driverName to it.deviceName },
-            currentOutputId = currentOutput?.id
-        )
+        var selection = selectAudioDevices(route, currentOutput?.id)
+        if (route == AudioRoute.BLUETOOTH && selection.output == null) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val previousRefresh = lastBluetoothDeviceRefresh
+            if (previousRefresh == null || now - previousRefresh >= 1500L) {
+                lastBluetoothDeviceRefresh = now
+                core.reloadSoundDevices()
+                selection = selectAudioDevices(route, currentOutput?.id)
+                if (BuildConfig.DEBUG) {
+                    val types = core.extendedAudioDevices.map { it.type.name }.distinct().sorted()
+                    log("Bluetooth audio device refresh: playback available=${selection.output != null}; types=$types")
+                }
+            }
+        }
         val output = selection.output
         if (output == null) {
             log("Audio route ${route.name}: no playback device available, route unchanged")
@@ -925,6 +929,18 @@ class LinphoneEngine(
             }
         }
     }
+
+    private fun selectAudioDevices(route: AudioRoute, currentOutputId: String?) = SipAudioDevicePolicy.select(
+        route = route,
+        // The short list can omit the record-only half of a headset.
+        devices = core.extendedAudioDevices.toList(),
+        typeOf = { it.type },
+        canPlay = { it.hasCapability(AudioDevice.Capabilities.CapabilityPlay) },
+        canRecord = { it.hasCapability(AudioDevice.Capabilities.CapabilityRecord) },
+        idOf = { it.id },
+        headsetKey = { it.driverName to it.deviceName },
+        currentOutputId = currentOutputId
+    )
 
     fun availableRoutes(): Set<AudioRoute> {
         val types = core.extendedAudioDevices
