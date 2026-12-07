@@ -876,19 +876,60 @@ class LinphoneEngine(
         runCatching { calls[key]?.sendDtmf(digit) }
     }
 
+    /**
+     * Routes BOTH playback and capture for the SIP media session.
+     *
+     * liblinphone lists Bluetooth/headset playback and record as separate devices; selecting only
+     * the output moves Android's communication output (bt_sco) while the VOIP_TX AudioRecord stays
+     * on the built-in microphone. Output is applied first (this is what starts SCO / switches the
+     * communication device on Android), then the paired capture device.
+     */
     fun setAudioRoute(key: String?, route: AudioRoute) {
-        val types = typesOf(route)
-        val device = core.audioDevices.firstOrNull { it.type in types } ?: return
         val call = key?.let { calls[it] } ?: core.currentCall
+        val currentOutput = if (call != null) call.outputAudioDevice else core.outputAudioDevice
+        val selection = SipAudioDevicePolicy.select(
+            route = route,
+            // The short list contains only one device per type and can omit the
+            // record-only half of a Bluetooth or wired headset.
+            devices = core.extendedAudioDevices.toList(),
+            typeOf = { it.type },
+            canPlay = { it.hasCapability(AudioDevice.Capabilities.CapabilityPlay) },
+            canRecord = { it.hasCapability(AudioDevice.Capabilities.CapabilityRecord) },
+            idOf = { it.id },
+            headsetKey = { it.driverName to it.deviceName },
+            currentOutputId = currentOutput?.id
+        )
+        val output = selection.output
+        if (output == null) {
+            log("Audio route ${route.name}: no playback device available, route unchanged")
+            return
+        }
         if (call != null) {
-            call.outputAudioDevice = device
+            call.outputAudioDevice = output
         } else {
-            core.outputAudioDevice = device
+            core.outputAudioDevice = output
+        }
+        val input = selection.input
+        if (input != null) {
+            if (call != null) {
+                call.inputAudioDevice = input
+            } else {
+                core.inputAudioDevice = input
+            }
+        }
+        if (!selection.inputMatchesRoute) {
+            if (input != null) {
+                log("Audio route ${route.name}: no matching microphone, using the built-in microphone")
+            } else {
+                log("Audio route ${route.name}: no capture device found, input unchanged")
+            }
         }
     }
 
     fun availableRoutes(): Set<AudioRoute> {
-        val types = core.audioDevices.map { it.type }.toSet()
+        val types = core.extendedAudioDevices
+            .filter { it.hasCapability(AudioDevice.Capabilities.CapabilityPlay) }
+            .map { it.type }.toSet()
         return AudioRoute.entries.filter { route -> typesOf(route).any { it in types } }
             .toSet()
             .ifEmpty { setOf(AudioRoute.EARPIECE, AudioRoute.SPEAKER) }
@@ -1041,12 +1082,7 @@ class LinphoneEngine(
             ?: ""
     }
 
-    private fun typesOf(route: AudioRoute): Set<AudioDevice.Type> = when (route) {
-        AudioRoute.EARPIECE -> setOf(AudioDevice.Type.Earpiece)
-        AudioRoute.SPEAKER -> setOf(AudioDevice.Type.Speaker)
-        AudioRoute.BLUETOOTH -> setOf(AudioDevice.Type.Bluetooth)
-        AudioRoute.WIRED_HEADSET -> setOf(AudioDevice.Type.Headset, AudioDevice.Type.Headphones)
-    }
+    private fun typesOf(route: AudioRoute): Set<AudioDevice.Type> = SipAudioDevicePolicy.outputTypes(route)
 
     private fun serverUriOf(acc: SipAccount): String {
         val host = acc.outboundProxy.trim().ifBlank { acc.domain.trim() }
