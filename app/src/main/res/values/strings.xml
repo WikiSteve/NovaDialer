@@ -299,7 +299,7 @@
     <string name="push_ntfy_topic_hint">Topic</string>
     <string name="push_ntfy_token_hint">Access token (optional)</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
-    <string name="push_rfc8599_subtitle">Include push endpoint in SIP REGISTER Contact for Kamailio / Flexisip / Asterisk scripts</string>
+    <string name="push_rfc8599_subtitle">Send push URL in SIP REGISTER Contact (Kamailio / Flexisip / Asterisk; leave OFF on FreeSWITCH)</string>
 
     <!-- Contacts & Favorites Management -->
     <string name="contact_action_edit">Edit contact</string>

@@ -286,7 +286,7 @@
     <string name="push_ntfy_topic_hint">Tema (Topic)</string>
     <string name="push_ntfy_token_hint">Prieigos raktas (nebūtina)</string>
     <string name="push_rfc8599_title">RFC 8599 SIP Contact (pn-prid)</string>
-    <string name="push_rfc8599_subtitle">Įtraukti push adresą į SIP REGISTER Contact (Kamailio / Flexisip / Asterisk)</string>
+    <string name="push_rfc8599_subtitle">Įtraukti push adresą į SIP REGISTER Contact (Kamailio / Flexisip / Asterisk; FreeSWITCH palikite išjungtą)</string>
 
     <!-- Contacts & Favorites Management -->
     <string name="contact_action_edit">Redaguoti kontaktą</string>
