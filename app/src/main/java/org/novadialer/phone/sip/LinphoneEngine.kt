@@ -103,6 +103,7 @@ class LinphoneEngine(
     private val endedKeys = HashSet<String>()
 
     private var lastBluetoothDeviceRefresh: Long? = null
+    private var pendingBluetoothRetry: Pair<String, Runnable>? = null
 
     private val coreListener = object : CoreListenerStub() {
         override fun onAccountRegistrationStateChanged(
@@ -858,6 +859,7 @@ class LinphoneEngine(
     }
 
     fun hangup(key: String): Boolean {
+        cancelBluetoothRetry(key)
         val call = calls[key] ?: return false
         runCatching { call.terminate() }
         return true
@@ -887,7 +889,19 @@ class LinphoneEngine(
      * communication device on Android), then the paired capture device.
      */
     fun setAudioRoute(key: String?, route: AudioRoute) {
-        val call = key?.let { calls[it] } ?: core.currentCall
+        cancelBluetoothRetry()
+        applyAudioRoute(key, route, mayRetry = true)
+    }
+
+    private fun cancelBluetoothRetry(callKey: String? = null) {
+        val pending = pendingBluetoothRetry ?: return
+        if (callKey != null && pending.first != callKey) return
+        mainHandler.removeCallbacks(pending.second)
+        pendingBluetoothRetry = null
+    }
+
+    private fun applyAudioRoute(key: String?, route: AudioRoute, mayRetry: Boolean) {
+        val call = if (key == null) core.currentCall else calls[key] ?: return
         val currentOutput = if (call != null) call.outputAudioDevice else core.outputAudioDevice
         var selection = selectAudioDevices(route, currentOutput?.id)
         if (route == AudioRoute.BLUETOOTH && selection.output == null) {
@@ -905,6 +919,20 @@ class LinphoneEngine(
         }
         val output = selection.output
         if (output == null) {
+            if (mayRetry && route == AudioRoute.BLUETOOTH && key != null && call != null
+                && key !in endedKeys && core.currentCall?.let(::keyOf) == key
+            ) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() -
+                    (lastBluetoothDeviceRefresh ?: 0L)
+                val task = Runnable {
+                    pendingBluetoothRetry = null
+                    if (key !in endedKeys && calls[key] === call && core.currentCall?.let(::keyOf) == key) {
+                        applyAudioRoute(key, AudioRoute.BLUETOOTH, mayRetry = false)
+                    }
+                }
+                pendingBluetoothRetry = key to task
+                mainHandler.postDelayed(task, (1500L - elapsed).coerceAtLeast(0L))
+            }
             log("Audio route ${route.name}: no playback device available, route unchanged")
             return
         }
@@ -1051,6 +1079,7 @@ class LinphoneEngine(
     }
 
     private fun finishCall(key: String, reason: String) {
+        cancelBluetoothRetry(key)
         if (!endedKeys.add(key)) return
         connectedKeys.remove(key)
         remoteHeldKeys.remove(key)
