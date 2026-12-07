@@ -343,6 +343,26 @@ class DebugSipFixtureImporterTest {
         }
     }
 
+    @Test
+    fun parse_validatesIpv6DomainAndProxyStructure() {
+        for (host in listOf("[:]", "[2001:db8::1::2]", "[12345::1]", "[1:2:3:4:5:6:7]")) {
+            expectRejection(doc(minimalAccount(domain = "\"$host\"")), "domain")
+            expectRejection(
+                doc(obj("username" to "\"1001\"", "password" to "\"p\"", "domain" to "\"pbx.lab.example.net\"",
+                    "outboundProxy" to "\"$host:5060\"")),
+                "outboundProxy"
+            )
+        }
+        for (host in listOf("[::]", "[2001:DB8::1]", "[1:2:3:4:5:6:7:8]", "[::ffff:192.0.2.1]")) {
+            val account = SipFixtureParser.parse(
+                doc(obj("username" to "\"1001\"", "password" to "\"p\"", "domain" to "\"$host\"",
+                    "outboundProxy" to "\"$host:5060\""))
+            ).single()
+            assertEquals(host, account.domain)
+            assertEquals("$host:5060", account.outboundProxy)
+        }
+    }
+
     // =====================================================================
     // Duplicates
     // =====================================================================
@@ -387,12 +407,24 @@ class DebugSipFixtureImporterTest {
     }
 
     @Test
-    fun plan_identityIgnoresCaseAndLegacyRealmSuffix() {
+    fun plan_identityIgnoresDomainCaseAndLegacyRealmSuffix() {
         val plan = SipFixtureImporter.plan(
             SipFixtureParser.parse(doc(minimalAccount(domain = "\"PBX.LAB.EXAMPLE.NET\""))),
             listOf(existingLine("1001@legacy.example.net", "pbx.lab.example.net"))
         )
         assertTrue(plan.accountsToImport.isEmpty())
+        assertEquals(1, plan.skippedExistingCount)
+    }
+
+    @Test
+    fun parseAndPlan_preserveCaseDistinctSipUsers() {
+        val entries = SipFixtureParser.parse(doc(
+            obj("username" to "\"Alice\"", "password" to "\"p\"", "domain" to "\"PBX.lab.example.net\""),
+            obj("username" to "\"alice\"", "password" to "\"p\"", "domain" to "\"pbx.lab.example.net\"")
+        ))
+        assertEquals(listOf("Alice", "alice"), entries.map { it.username })
+        val plan = SipFixtureImporter.plan(entries, listOf(existingLine("Alice@legacy.example.net", "pbx.lab.example.net")))
+        assertEquals(listOf("alice"), plan.accountsToImport.map { it.username })
         assertEquals(1, plan.skippedExistingCount)
     }
 

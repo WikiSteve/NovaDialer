@@ -5,10 +5,14 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.util.Base64
 import android.util.Log
 import org.novadialer.phone.data.SipAccountRepository
 import org.novadialer.phone.model.SipAccount
 import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Debug-only one-use SIP account fixture entry point.
@@ -67,9 +71,24 @@ class DebugSipFixtureProvider : ContentProvider() {
 
         // Mirrors SipAccountRepository's private PREFS_NAME / KEY_ACCOUNTS_ENC. Those are
         // private to main, so the names are duplicated here; they are the app's stable
-        // on-disk keys and must match. Only presence is read, never the value.
+        // on-disk keys and must match.
         private const val SIP_PREFS_NAME = "novadialer_sip_accounts"
         private const val SIP_ACCOUNTS_KEY = "accounts_enc"
+        private const val SIP_KEY_ALIAS = "novadialer_sip_key_v1"
+
+        /** A last-account deletion persists the repository's canonical encrypted empty array. */
+        private fun isStoredEmptyArray(encoded: String): Boolean = runCatching {
+            val bytes = Base64.decode(encoded, Base64.NO_WRAP)
+            val ivSize = bytes.first().toInt() and 0xff
+            val payloadOffset = 1 + ivSize
+            require(ivSize > 0 && payloadOffset < bytes.size)
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val key = requireNotNull(keyStore.getKey(SIP_KEY_ALIAS, null))
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 1, ivSize))
+            cipher.doFinal(bytes, payloadOffset, bytes.size - payloadOffset)
+                .contentEquals("[]".encodeToByteArray())
+        }.getOrDefault(false)
 
         /**
          * Runs one fixture pass and reports a value-free outcome. Kept separate from
@@ -80,12 +99,16 @@ class DebugSipFixtureProvider : ContentProvider() {
                 override fun getAccounts(): List<SipAccount> = repository.getAccounts()
                 override fun saveAccount(account: SipAccount) = repository.saveAccount(account)
 
-                // The repository swallows decrypt failures and returns an empty list, so an
-                // existing but unreadable blob looks identical to a fresh install. Detect it
-                // from the backing prefs and refuse to write over possibly recoverable data.
-                override fun hasUndecryptableStore(): Boolean =
-                    context.getSharedPreferences(SIP_PREFS_NAME, Context.MODE_PRIVATE)
-                        .contains(SIP_ACCOUNTS_KEY) && repository.getAccounts().isEmpty()
+                // An empty list can mean an absent file, a successful empty load, or a failure.
+                // Only accept an existing empty store if its authenticated payload is exactly
+                // what the repository writes after deleting the last account.
+                override fun hasUndecryptableStore(): Boolean {
+                    if (repository.getAccounts().isNotEmpty()) return false
+                    val prefs = context.getSharedPreferences(SIP_PREFS_NAME, Context.MODE_PRIVATE)
+                    if (!prefs.contains(SIP_ACCOUNTS_KEY)) return false
+                    val encoded = prefs.getString(SIP_ACCOUNTS_KEY, null) ?: return true
+                    return !isStoredEmptyArray(encoded)
+                }
             }
             when (val result = DebugSipFixtureImporter.run(file, store)) {
                 FixtureRunResult.NoFixture -> Unit

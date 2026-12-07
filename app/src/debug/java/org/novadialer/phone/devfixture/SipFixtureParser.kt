@@ -3,6 +3,7 @@ package org.novadialer.phone.devfixture
 import org.novadialer.phone.model.SipAccount
 import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
+import java.net.URI
 
 /**
  * Rejection of a developer fixture. The message names a reason and, where useful, a field
@@ -46,11 +47,11 @@ internal fun SipFixtureAccount.toSipAccount(): SipAccount = SipAccount(
 
 /**
  * Identity used for "already provisioned" checks. Mirrors [SipAccount.cleanUser] (strip the
- * legacy realm suffix, case-insensitive) plus a case-insensitive domain, so a fixture is
+ * legacy realm suffix and preserve username case) plus a case-insensitive domain, so a fixture is
  * idempotent against lines the user added through the UI.
  */
 internal fun sipIdentityKey(username: String, domain: String): String =
-    username.trim().substringBefore('@').lowercase() + "\u0000" + domain.trim().lowercase()
+    username.trim().substringBefore('@') + "\u0000" + domain.trim().lowercase()
 
 /**
  * Strict parser and validator for the developer SIP fixture document. Either the whole
@@ -248,7 +249,9 @@ internal object SipFixtureParser {
         }
         if (host.startsWith("[")) {
             val inner = host.removePrefix("[").removeSuffix("]")
-            if (!host.endsWith("]") || !BRACKETED_IPV6_RE.matches(inner) || !inner.contains(":")) {
+            if (!host.endsWith("]") || !BRACKETED_IPV6_RE.matches(inner) || !inner.contains(":") ||
+                !isIpv6UriHost(host)
+            ) {
                 throw SipFixtureFormatException("$path must be a hostname, an IPv4 address or a [bracketed] IPv6 address")
             }
             return host
@@ -265,6 +268,13 @@ internal object SipFixtureParser {
             }
         }
         return host
+    }
+
+    // URI parses bracketed numeric addresses without performing a network lookup.
+    private fun isIpv6UriHost(host: String): Boolean = try {
+        URI.create("sip://$host").host == host
+    } catch (_: IllegalArgumentException) {
+        false
     }
 
     internal fun validatePort(value: Long, path: String): Int {
