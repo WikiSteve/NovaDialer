@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only manifest overlay for the one-use developer SIP account fixture.
+
+  This file exists only in the `debug` source set, so release builds never merge it. It
+  declares a single non-exported ContentProvider whose onCreate runs after attachBaseContext
+  but before NovaDialerApp.onCreate, so staged accounts are already in the existing
+  SipAccountRepository when the app wires up SIP registration. There is no exported
+  component, no intent filter, no permission and no network listener.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <provider
+            android:name=".devfixture.DebugSipFixtureProvider"
+            android:authorities="${applicationId}.devfixture.sip"
+            android:exported="false"
+            android:directBootAware="false" />
+    </application>
+
+</manifest>
