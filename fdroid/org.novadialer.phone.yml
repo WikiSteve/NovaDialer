@@ -1,0 +1,41 @@
+# Draft F-Droid metadata recipe for submission to https://gitlab.com/fdroid/fdroiddata
+# Note: Prebuilt libmsamr.so binaries are removed in prebuild for F-Droid's strict build-from-source policy,
+# and tailscale-bridge.aar is compiled from source in tailscale-bridge/ via Go + gomobile.
+
+Categories:
+  - Phone & SMS
+License: GPL-3.0-only
+AuthorName: noizemind
+SourceCode: https://github.com/noizemind/NovaDialer
+IssueTracker: https://github.com/noizemind/NovaDialer/issues
+Changelog: https://github.com/noizemind/NovaDialer/releases
+
+AutoName: NovaDialer
+
+RepoType: git
+Repo: https://github.com/noizemind/NovaDialer.git
+
+Builds:
+  - versionName: 1.1.6
+    versionCode: 9
+    commit: v1.1.6
+    subdir: app
+    gradle:
+      - yes
+    ndk: 26.3.11579264
+    srclibs:
+      - go@go1.27.4
+    prebuild:
+      - rm -rf src/main/jniLibs/*/libmsamr.so
+      - export PATH="$$go$$/bin:$HOME/go/bin:$PATH"
+      - export ANDROID_NDK_HOME="$$NDK$$"
+      - go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
+      - go install golang.org/x/mobile/cmd/gobind@v0.0.0-20261202152028-1141fba19917
+      - gomobile init
+      - bash ../scripts/build-tailscale-bridge.sh
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
+CurrentVersion: 1.1.6
+CurrentVersionCode: 9

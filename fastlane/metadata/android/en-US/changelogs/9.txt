@@ -1,0 +1,5 @@
+- Added Battery Optimization (Doze) status banner in Settings for reliable background SIP calls
+- Added one-tap Copy SIP Log button in Settings for easier bug reporting
+- Merged debug-only SIP account provisioning fixture for local automated testing (PR #17)
+- Pinned Linphone SDK version (5.4.129) and added F-Droid Fastlane metadata, Gradle wrapper properties, and reproducible Tailscale bridge build script
+- Updated all 19 locales
