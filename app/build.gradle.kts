@@ -1,5 +1,10 @@
+import com.android.build.api.variant.FilterConfiguration
 import java.io.FileInputStream
 import java.util.Properties
+
+val enableAbiSplits = providers.gradleProperty("abiSplits")
+    .map { it.equals("true", ignoreCase = true) }
+    .getOrElse(false)
 
 plugins {
     alias(libs.plugins.android.application)
@@ -22,13 +27,26 @@ android {
         applicationId = "org.novadialer.phone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.1.6"
+        versionCode = 10
+        versionName = "1.1.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        if (!enableAbiSplits) {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
+        }
+    }
+
+    if (enableAbiSplits) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "armeabi-v7a")
+                isUniversalApk = true
+            }
         }
     }
 
@@ -85,12 +103,37 @@ android {
         includeInBundle = false
     }
 
+    androidResources {
+        // Strip unused ~8.5 MB of Linphone sample tracks & MKV ringtones while keeping rootca.pem, grammars, and tones
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:dont_wait_too_long.mkv:its_a_game.mkv:soft_as_snow.mkv:house_keeping.mkv:four_hands_together.mkv:notes_of_the_optimistic.mkv:leaving_dreams.mkv:toy-mono.wav:hello16000.wav:hello8000.wav"
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+if (enableAbiSplits) {
+    val abiCodes = mapOf(
+        "armeabi-v7a" to 1,
+        "arm64-v8a" to 2
+    )
+    androidComponents {
+        onVariants { variant ->
+            val baseCode = android.defaultConfig.versionCode ?: 10
+            variant.outputs.forEach { output ->
+                val abiFilter = output.filters
+                    .find { it.filterType == FilterConfiguration.FilterType.ABI }
+                    ?.identifier
+                val abiOffset = if (abiFilter != null) abiCodes[abiFilter] ?: 0 else 0
+                output.versionCode.set(baseCode * 10 + abiOffset)
+            }
         }
     }
 }

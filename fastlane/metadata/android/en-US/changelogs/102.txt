@@ -1,0 +1,3 @@
+- Added distributionSha256Sum verification to gradle-wrapper.properties for supply-chain security (F-Droid scanner).
+- Removed stray tailscale-bridge-sources.jar from repository and ignored generated JAR artifacts.
+- Added opt-in per-ABI split APK builds (arm64-v8a, armeabi-v7a, universal) and stripped ~8.5 MB of unused Linphone sample audio assets (~21-22 MB per ABI, ready for IzzyOnDroid).

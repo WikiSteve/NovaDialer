@@ -28,4 +28,5 @@ gomobile bind \
   -o "${OUT_AAR}" \
   .
 
+rm -f "${ROOT_DIR}/app/libs/tailscale-bridge-sources.jar"
 echo "Built ${OUT_AAR}"

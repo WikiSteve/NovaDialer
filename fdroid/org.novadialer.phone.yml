@@ -16,9 +16,9 @@ RepoType: git
 Repo: https://github.com/noizemind/NovaDialer.git
 
 Builds:
-  - versionName: 1.1.6
-    versionCode: 9
-    commit: v1.1.6
+  - versionName: 1.1.7
+    versionCode: 10
+    commit: v1.1.7
     subdir: app
     gradle:
       - yes
@@ -37,5 +37,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|.|versionName\s*=\s*"([^"]+)"
-CurrentVersion: 1.1.6
-CurrentVersionCode: 9
+CurrentVersion: 1.1.7
+CurrentVersionCode: 10

@@ -1,0 +1,3 @@
+- Добавлена проверка SHA-256 (distributionSha256Sum) в gradle-wrapper.properties по требованию сканера F-Droid.
+- Удалён лишний tailscale-bridge-sources.jar из репозитория и добавлен в .gitignore.
+- Добавлена сборка раздельных APK по архитектурам (arm64-v8a, armeabi-v7a, universal) и вырезаны ~8.5 МБ неиспользуемых демо-рингтонов Linphone (~21–22 МБ на APK, готовность к IzzyOnDroid).

@@ -14,5 +14,6 @@ captures/
 *.apk
 *.aab
 app/libs/*.aar
+app/libs/*.jar
 .DS_Store
 Thumbs.db
