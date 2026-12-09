@@ -292,4 +292,11 @@
     <string name="contact_action_edit">Kontakt bearbeiten</string>
     <string name="contact_action_add">Zu Kontakten hinzufügen</string>
     <string name="edit_favorite_title">Favorit bearbeiten</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">Akkuoptimierung aktiv</string>
+    <string name="battery_opt_subtitle">NovaDialer von der Akkuoptimierung ausschließen für zuverlässige SIP-Anrufe</string>
+    <string name="battery_opt_action">Einstellungen</string>
+    <string name="sip_log_copy">Log kopieren</string>
+    <string name="sip_log_copied">SIP-Log kopiert</string>
 </resources>

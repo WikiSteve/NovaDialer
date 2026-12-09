@@ -292,4 +292,11 @@
     <string name="contact_action_edit">Redaguoti kontaktą</string>
     <string name="contact_action_add">Pridėti prie kontaktų</string>
     <string name="edit_favorite_title">Redaguoti mėgstamą</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">Akumuliatoriaus optimizavimas aktyvus</string>
+    <string name="battery_opt_subtitle">Išjunkite NovaDialer optimizavimą patikimiems įeinantiems SIP skambučiams</string>
+    <string name="battery_opt_action">Nustatymai</string>
+    <string name="sip_log_copy">Kopijuoti žurnalą</string>
+    <string name="sip_log_copied">SIP žurnalas nukopijuotas</string>
 </resources>

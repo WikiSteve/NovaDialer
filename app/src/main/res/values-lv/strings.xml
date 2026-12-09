@@ -292,4 +292,11 @@
     <string name="contact_action_edit">Rediģēt kontaktu</string>
     <string name="contact_action_add">Pievienot kontaktiem</string>
     <string name="edit_favorite_title">Rediģēt izlases kontaktu</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">Akumulatora optimizācija aktīva</string>
+    <string name="battery_opt_subtitle">Izslēdziet NovaDialer optimizāciju uzticamiem ienākošajiem SIP zvaniem</string>
+    <string name="battery_opt_action">Iestatījumi</string>
+    <string name="sip_log_copy">Kopēt žurnālu</string>
+    <string name="sip_log_copied">SIP žurnāls nokopēts</string>
 </resources>

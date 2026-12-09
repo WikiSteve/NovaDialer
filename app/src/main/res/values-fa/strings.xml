@@ -292,4 +292,11 @@
     <string name="contact_action_edit">ویرایش مخاطب</string>
     <string name="contact_action_add">افزودن به مخاطبین</string>
     <string name="edit_favorite_title">ویرایش برگزیده</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">بهینه‌سازی باتری فعال است</string>
+    <string name="battery_opt_subtitle">NovaDialer را از بهینه‌سازی باتری مستثنی کنید تا تماس‌های ورودی SIP پایدار بمانند</string>
+    <string name="battery_opt_action">تنظیمات</string>
+    <string name="sip_log_copy">کپی گزارش</string>
+    <string name="sip_log_copied">گزارش SIP کپی شد</string>
 </resources>

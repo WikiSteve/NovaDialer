@@ -292,4 +292,11 @@
     <string name="contact_action_edit">编辑联系人</string>
     <string name="contact_action_add">添加到联系人</string>
     <string name="edit_favorite_title">编辑收藏</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">已启用电池优化</string>
+    <string name="battery_opt_subtitle">将 NovaDialer 设为不受电池优化限制以确保稳定接收 SIP 来电</string>
+    <string name="battery_opt_action">设置</string>
+    <string name="sip_log_copy">复制日志</string>
+    <string name="sip_log_copied">已复制 SIP 日志</string>
 </resources>

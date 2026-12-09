@@ -292,4 +292,11 @@
     <string name="contact_action_edit">Muokkaa yhteystietoa</string>
     <string name="contact_action_add">Lisää yhteystietoihin</string>
     <string name="edit_favorite_title">Muokkaa suosikkia</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">Akun optimointi käytössä</string>
+    <string name="battery_opt_subtitle">Ohita akun optimointi NovaDialerille luotettavia saapuvia SIP-puheluita varten</string>
+    <string name="battery_opt_action">Asetukset</string>
+    <string name="sip_log_copy">Kopioi loki</string>
+    <string name="sip_log_copied">SIP-loki kopioitu</string>
 </resources>

@@ -292,4 +292,11 @@
     <string name="contact_action_edit">連絡先を編集</string>
     <string name="contact_action_add">連絡先に追加</string>
     <string name="edit_favorite_title">お気に入りを編集</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">バッテリー最適化が有効です</string>
+    <string name="battery_opt_subtitle">SIP着信を安定させるため NovaDialer をバッテリー最適化の対象外にしてください</string>
+    <string name="battery_opt_action">設定</string>
+    <string name="sip_log_copy">ログをコピー</string>
+    <string name="sip_log_copied">SIPログをコピーしました</string>
 </resources>

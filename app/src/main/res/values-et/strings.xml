@@ -292,4 +292,11 @@
     <string name="contact_action_edit">Muuda kontakti</string>
     <string name="contact_action_add">Lisa kontaktidesse</string>
     <string name="edit_favorite_title">Muuda lemmikut</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">Aku optimeerimine on aktiivne</string>
+    <string name="battery_opt_subtitle">Lisa NovaDialer eranditesse usaldusväärsete sissetulevate SIP-kõnede jaoks</string>
+    <string name="battery_opt_action">Seaded</string>
+    <string name="sip_log_copy">Kopeeri logi</string>
+    <string name="sip_log_copied">SIP-logi kopeeritud</string>
 </resources>

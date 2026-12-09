@@ -305,4 +305,11 @@
     <string name="contact_action_edit">Edit contact</string>
     <string name="contact_action_add">Add to contacts</string>
     <string name="edit_favorite_title">Edit favorite</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">Battery optimization active</string>
+    <string name="battery_opt_subtitle">Exclude NovaDialer from battery optimization for reliable incoming SIP calls</string>
+    <string name="battery_opt_action">Settings</string>
+    <string name="sip_log_copy">Copy log</string>
+    <string name="sip_log_copied">SIP log copied to clipboard</string>
 </resources>

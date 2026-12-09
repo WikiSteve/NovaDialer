@@ -292,4 +292,11 @@
     <string name="contact_action_edit">ئالاقىداشنى تەھرىرلەش</string>
     <string name="contact_action_add">ئالاقىداشلارغا قوشۇش</string>
     <string name="edit_favorite_title">ساقلانغاننى تەھرىرلەش</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">باتارېيە ئەلالاشتۇرۇش ئاكتىپ</string>
+    <string name="battery_opt_subtitle">ئىشەنچلىك SIP چاقىرىشلىرى ئۈچۈن NovaDialer نى باتارېيە ئەلالاشتۇرۇشتىن چىقىرىۋېتىڭ</string>
+    <string name="battery_opt_action">تەڭشەكلەر</string>
+    <string name="sip_log_copy">خاتىرىنى كۆچۈرۈش</string>
+    <string name="sip_log_copied">SIP خاتىرىسى كۆچۈرۈلدى</string>
 </resources>

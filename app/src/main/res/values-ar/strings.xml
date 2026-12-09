@@ -292,4 +292,11 @@
     <string name="contact_action_edit">تعديل جهة الاتصال</string>
     <string name="contact_action_add">إضافة إلى جهات الاتصال</string>
     <string name="edit_favorite_title">تعديل المفضلة</string>
+
+    <!-- Battery Optimization & SIP Diagnostics -->
+    <string name="battery_opt_title">تحسين البطارية نشط</string>
+    <string name="battery_opt_subtitle">استثنِ NovaDialer من تحسين البطارية لمكالمات SIP الواردة الموثوقة</string>
+    <string name="battery_opt_action">الإعدادات</string>
+    <string name="sip_log_copy">نسخ السجل</string>
+    <string name="sip_log_copied">تم نسخ سجل SIP</string>
 </resources>
