@@ -47,3 +47,9 @@ excludes the debug fixture.
 The upstream hook discussion is in [NovaDialer issue 14](https://github.com/noizemind/NovaDialer/issues/14).
 The fork build uses the pinned lab SDK. The upstream implementation remains a
 separate decision.
+
+A clean x86_64 replay with the pinned AARs executed 88 Gradle tasks and
+passed all 126 JVM tests. Its signed debug APK was byte-identical to the
+APK used for the x86 runtime pass, SHA-256
+`af41324a331f15e1c1e6ef704a1aa52e3d24368289af3e6cc7a22606ae72dbe6`.
+The release APK excluded the debug fixture markers.
