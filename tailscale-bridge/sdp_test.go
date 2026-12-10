@@ -145,3 +145,20 @@ func TestRewriteSipHeadersAndContentLength(t *testing.T) {
 		t.Fatalf("Content-Length mismatch: got %d want %d", got, len(newBody))
 	}
 }
+
+func TestTailnetUdpBindAddr(t *testing.T) {
+	got, err := tailnetUdpBindAddr("100.120.170.70")
+	if err != nil || got != "100.120.170.70:0" {
+		t.Fatalf("expected 100.120.170.70:0, got %q (err=%v)", got, err)
+	}
+	got, err = tailnetUdpBindAddr("  100.64.1.2 ")
+	if err != nil || got != "100.64.1.2:0" {
+		t.Fatalf("expected trimmed IPv4 bind addr, got %q (err=%v)", got, err)
+	}
+	if _, err := tailnetUdpBindAddr(""); err == nil {
+		t.Fatalf("expected error for empty tailnet IP")
+	}
+	if _, err := tailnetUdpBindAddr("fd7a:115c:a1e0::1"); err == nil {
+		t.Fatalf("expected error for IPv6 when binding udp4")
+	}
+}

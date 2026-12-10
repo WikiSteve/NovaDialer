@@ -29,7 +29,33 @@ type rtpRelay struct {
 	closed       bool
 }
 
-func newRtpRelay(srv *tsnet.Server) (*rtpRelay, error) {
+func tailnetUdpBindAddr(tailIP string) (string, error) {
+	trimmed := strings.TrimSpace(tailIP)
+	ip := net.ParseIP(trimmed)
+	if ip == nil || ip.To4() == nil {
+		return "", fmt.Errorf("tailnet IPv4 address not ready (%q)", trimmed)
+	}
+	return net.JoinHostPort(ip.To4().String(), "0"), nil
+}
+
+func listenTailnetUdp(srv *tsnet.Server, getIP func() string) (net.PacketConn, error) {
+	ip := ""
+	if getIP != nil {
+		ip = strings.TrimSpace(getIP())
+	}
+	if ip == "" && srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		ip = fetchTailscaleIPv4(ctx, srv)
+		cancel()
+	}
+	bindAddr, err := tailnetUdpBindAddr(ip)
+	if err != nil {
+		return nil, err
+	}
+	return srv.ListenPacket("udp4", bindAddr)
+}
+
+func newRtpRelay(srv *tsnet.Server, getIP func() string) (*rtpRelay, error) {
 	localConn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 0})
 	if err != nil {
 		return nil, fmt.Errorf("listen local rtp: %w", err)
@@ -38,7 +64,7 @@ func newRtpRelay(srv *tsnet.Server) (*rtpRelay, error) {
 	_ = localConn.SetReadBuffer(256 * 1024)
 	_ = localConn.SetWriteBuffer(256 * 1024)
 
-	tailConn, err := srv.ListenPacket("udp4", ":0")
+	tailConn, err := listenTailnetUdp(srv, getIP)
 	if err != nil {
 		_ = localConn.Close()
 		return nil, fmt.Errorf("listen tailnet rtp: %w", err)
@@ -151,12 +177,12 @@ type mediaRelayPair struct {
 	rtcp *rtpRelay
 }
 
-func newMediaRelayPair(srv *tsnet.Server) (*mediaRelayPair, error) {
-	rtp, err := newRtpRelay(srv)
+func newMediaRelayPair(srv *tsnet.Server, getIP func() string) (*mediaRelayPair, error) {
+	rtp, err := newRtpRelay(srv, getIP)
 	if err != nil {
 		return nil, err
 	}
-	rtcp, err := newRtpRelay(srv)
+	rtcp, err := newRtpRelay(srv, getIP)
 	if err != nil {
 		rtp.close()
 		return nil, err
@@ -381,7 +407,7 @@ func (s *sipRelayInstance) startUdp(ctx context.Context) error {
 }
 
 func (s *sipRelayInstance) openTailUdp() (net.PacketConn, string, error) {
-	tailConn, err := s.srv.ListenPacket("udp4", ":0")
+	tailConn, err := listenTailnetUdp(s.srv, s.getIP)
 	if err != nil {
 		return nil, "", fmt.Errorf("listen tailnet sip udp: %w", err)
 	}
@@ -702,7 +728,7 @@ func (s *sipRelayInstance) getOrCreateActiveMediaRelay(isVideo bool) *mediaRelay
 			return last
 		}
 	}
-	pair, err := newMediaRelayPair(s.srv)
+	pair, err := newMediaRelayPair(s.srv, s.getIP)
 	if err != nil {
 		return nil
 	}

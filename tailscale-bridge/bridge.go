@@ -451,7 +451,7 @@ func EnsureSipRelay(remoteHost string, remotePort int, transport string) int {
 	}
 
 	t := strings.ToUpper(strings.TrimSpace(transport))
-	if t != "TCP" {
+	if t != "TCP" && t != "TLS" {
 		t = "UDP"
 	}
 	key := fmt.Sprintf("%s:%d:%s", strings.ToLower(strings.TrimSpace(remoteHost)), remotePort, t)
