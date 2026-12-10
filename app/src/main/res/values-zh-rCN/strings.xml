@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP 离线 (0/%1$d)</string>
     <string name="sip_log_toggle">记录日志</string>
     <string name="sip_log_clear">清空</string>
+    <string name="call_stats_title">通话统计</string>
+    <string name="call_stats_unavailable">正在等待 RTP 媒体流&#8230;</string>
 </resources>

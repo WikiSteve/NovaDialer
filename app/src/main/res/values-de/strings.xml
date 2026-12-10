@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP offline (0/%1$d)</string>
     <string name="sip_log_toggle">Protokoll aufzeichnen</string>
     <string name="sip_log_clear">Leeren</string>
+    <string name="call_stats_title">Anrufstatistik</string>
+    <string name="call_stats_unavailable">Warte auf RTP-Medienstrom&#8230;</string>
 </resources>

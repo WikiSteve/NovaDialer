@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP غير متصل (0/%1$d)</string>
     <string name="sip_log_toggle">تسجيل السجل</string>
     <string name="sip_log_clear">مسح</string>
+    <string name="call_stats_title">إحصائيات المكالمة</string>
+    <string name="call_stats_unavailable">في انتظار تدفق وسائط RTP&#8230;</string>
 </resources>

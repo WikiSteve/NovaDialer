@@ -316,4 +316,6 @@
     <string name="notif_offline">SIP Offline (0/%1$d)</string>
     <string name="sip_log_toggle">Record logs</string>
     <string name="sip_log_clear">Clear</string>
+    <string name="call_stats_title">Call statistics</string>
+    <string name="call_stats_unavailable">Waiting for RTP media stream&#8230;</string>
 </resources>

@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP па-за сеткай (0/%1$d)</string>
     <string name="sip_log_toggle">Запіс логаў</string>
     <string name="sip_log_clear">Ачысціць</string>
+    <string name="call_stats_title">Статыстыка выкліку</string>
+    <string name="call_stats_unavailable">Чаканне RTP медыяпатоку&#8230;</string>
 </resources>

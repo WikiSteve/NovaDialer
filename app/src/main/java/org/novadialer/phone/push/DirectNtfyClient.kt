@@ -22,6 +22,7 @@ class DirectNtfyClient(
 ) {
 
     private val running = AtomicBoolean(false)
+    private val reconnectNowRequested = AtomicBoolean(false)
     @Volatile
     private var workerThread: Thread? = null
     @Volatile
@@ -33,6 +34,13 @@ class DirectNtfyClient(
             isDaemon = true
             start()
         }
+    }
+
+    /** Wakes the reconnect backoff sleep immediately when Android network returns. */
+    fun reconnectNow() {
+        if (!running.get()) return
+        reconnectNowRequested.set(true)
+        runCatching { workerThread?.interrupt() }
     }
 
     fun stop() {
@@ -94,6 +102,11 @@ class DirectNtfyClient(
             try {
                 Thread.sleep(backoffMs)
             } catch (_: InterruptedException) {
+                if (!running.get()) break
+                if (reconnectNowRequested.compareAndSet(true, false)) {
+                    backoffMs = 3_000L
+                    continue
+                }
                 break
             }
             backoffMs = (backoffMs * 2L).coerceAtMost(60_000L)

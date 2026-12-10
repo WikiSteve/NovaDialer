@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP オフライン (0/%1$d)</string>
     <string name="sip_log_toggle">ログを記録</string>
     <string name="sip_log_clear">クリア</string>
+    <string name="call_stats_title">通話統計</string>
+    <string name="call_stats_unavailable">RTP メディアストリーム待機中&#8230;</string>
 </resources>

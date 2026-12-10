@@ -154,6 +154,16 @@ class PushNotificationManager(
         _state.value = _state.value.copy(active = false, connected = false)
     }
 
+    fun onNetworkAvailable() {
+        val cfg = settingsRepository.current
+        if (!cfg.pushEnabled || cfg.pushMode != PushMode.DIRECT_NTFY) return
+        if (directClient != null && !_state.value.connected) {
+            directClient?.reconnectNow()
+        } else if (directClient == null) {
+            startOrUpdate()
+        }
+    }
+
     fun onUnifiedPushNewEndpoint(token: String, endpoint: String) {
         val expected = settingsRepository.getOrCreatePushToken()
         if (token.isNotBlank() && token != expected) return

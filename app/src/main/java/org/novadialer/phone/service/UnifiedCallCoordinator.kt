@@ -42,6 +42,7 @@ import org.novadialer.phone.model.CallTransportType
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SecondaryCallInfo
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipCallStatsSnapshot
 import org.novadialer.phone.model.SipLineDescriptor
 import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.UnifiedCallInfo
@@ -922,6 +923,8 @@ class UnifiedCallCoordinator(
         val info = _sipActiveCall.value ?: return
         engine?.verifyZrtpSas(info.callId, verified)
     }
+
+    fun getSipCallStats(callId: String): SipCallStatsSnapshot? = engine?.getCallStats(callId)
 
     private fun stopCustomRingbackIfCellularIdle() {
         val cellPhase = cellularCallManager.snapshot.value.primary?.phase

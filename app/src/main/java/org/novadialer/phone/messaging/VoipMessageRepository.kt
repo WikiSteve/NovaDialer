@@ -129,7 +129,7 @@ class VoipMessageRepository(context: Context) {
             arrayOf(threadKey),
             null,
             null,
-            "timestamp_ms ASC",
+            "timestamp_ms DESC",
             limit.toString()
         ).use { c ->
             while (c.moveToNext()) {
@@ -157,7 +157,7 @@ class VoipMessageRepository(context: Context) {
                 )
             }
         }
-        return out
+        return out.asReversed()
     }
 
     fun deleteMessage(messageId: String) {

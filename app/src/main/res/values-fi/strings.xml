@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP offline-tilassa (0/%1$d)</string>
     <string name="sip_log_toggle">Tallenna loki</string>
     <string name="sip_log_clear">Tyhjennä</string>
+    <string name="call_stats_title">Puhelutilastot</string>
+    <string name="call_stats_unavailable">Odotetaan RTP-mediavirtaa&#8230;</string>
 </resources>

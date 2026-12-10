@@ -24,6 +24,7 @@ import org.novadialer.phone.model.AudioCodecPreference
 import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.RegistrationState
 import org.novadialer.phone.model.SipAccount
+import org.novadialer.phone.model.SipCallStatsSnapshot
 import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.SipTransport
 import org.novadialer.phone.model.VoipMessageStatus
@@ -407,9 +408,11 @@ class LinphoneEngine(
         (accounts.keys - wanted.keys).toList().forEach { removeAccount(it) }
 
         wanted.values.forEach { acc ->
-            val useTsnet = acc.useEmbeddedTailscale ||
-                (TailscaleMonitor.isTailscaleAddress(acc.domain) && embeddedTailscaleRelayProvider(acc) != null)
-            val relayPort = if (useTsnet) embeddedTailscaleRelayProvider(acc) else null
+            val relayPort = if (acc.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(acc.domain)) {
+                embeddedTailscaleRelayProvider(acc)
+            } else {
+                null
+            }
             if (acc.useEmbeddedTailscale && (relayPort == null || relayPort <= 0)) {
                 removeAccount(acc.id)
                 listener.onRegistrationChanged(
@@ -950,6 +953,48 @@ class LinphoneEngine(
     }
 
     fun hasCall(key: String): Boolean = calls.containsKey(key)
+
+    fun getCallStats(key: String): SipCallStatsSnapshot? {
+        val call = calls[key] ?: return null
+        return runCatching {
+            val audio = call.audioStats
+            val params = call.currentParams
+            val audioPt = params?.usedAudioPayloadType
+            val videoPt = if (params?.isVideoEnabled == true) params.usedVideoPayloadType else null
+            val enc = fromLinphoneEncryption(params?.mediaEncryption)
+            val srtpSuite = audio?.srtpSuite?.name.orEmpty()
+            val encText = when {
+                enc == SipMediaEncryption.NONE -> "None"
+                srtpSuite.isNotBlank() && !srtpSuite.equals("Invalid", ignoreCase = true) ->
+                    "${enc.shortLabel} ($srtpSuite)"
+                else -> enc.shortLabel
+            }
+            val jitterMs = audio?.let {
+                if (it.jitterBufferSizeMs > 0f) it.jitterBufferSizeMs
+                else it.receiverInterarrivalJitter * 1000f
+            } ?: 0f
+            val rttMs = ((audio?.roundTripDelay ?: 0f) * 1000f).coerceAtLeast(0f)
+            SipCallStatsSnapshot(
+                remotePeer = runCatching { call.remoteAddress?.asStringUriOnly() }.getOrNull().orEmpty(),
+                sipCallId = runCatching { call.callLog?.callId }.getOrNull().orEmpty(),
+                audioCodec = audioPt?.mimeType.orEmpty().ifBlank { "—" },
+                audioSampleRateHz = audioPt?.clockRate ?: 0,
+                videoCodec = videoPt?.mimeType.orEmpty(),
+                encryption = encText,
+                downloadKbps = (audio?.downloadBandwidth ?: 0f).coerceAtLeast(0f),
+                uploadKbps = (audio?.uploadBandwidth ?: 0f).coerceAtLeast(0f),
+                packetsRecv = (audio?.rtpPacketRecv ?: 0).coerceAtLeast(0),
+                packetsSent = (audio?.rtpPacketSent ?: 0).coerceAtLeast(0),
+                bytesRecv = (audio?.rtpRecv ?: 0).coerceAtLeast(0),
+                bytesSent = (audio?.rtpSent ?: 0).coerceAtLeast(0),
+                lossRateRxPercent = (audio?.localLossRate ?: 0f).coerceAtLeast(0f),
+                lossRateTxPercent = (audio?.senderLossRate ?: 0f).coerceAtLeast(0f),
+                discardedPackets = (audio?.rtpDiscarded ?: 0).coerceAtLeast(0),
+                jitterMs = jitterMs.coerceAtLeast(0f),
+                roundTripMs = rttMs
+            )
+        }.getOrNull()
+    }
 
     fun setMute(muted: Boolean) {
         core.setMicEnabled(!muted)

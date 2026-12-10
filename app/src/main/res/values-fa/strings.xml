@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP آفلاین (0/%1$d)</string>
     <string name="sip_log_toggle">ثبت گزارش‌ها</string>
     <string name="sip_log_clear">پاک کردن</string>
+    <string name="call_stats_title">آمار تماس</string>
+    <string name="call_stats_unavailable">در انتظار جریان رسانه RTP&#8230;</string>
 </resources>

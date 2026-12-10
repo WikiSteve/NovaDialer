@@ -303,4 +303,6 @@
     <string name="notif_offline">SIP neprisijungta (0/%1$d)</string>
     <string name="sip_log_toggle">Įrašyti žurnalą</string>
     <string name="sip_log_clear">Išvalyti</string>
+    <string name="call_stats_title">Skambučio statistika</string>
+    <string name="call_stats_unavailable">Laukiama RTP medijos srauto&#8230;</string>
 </resources>

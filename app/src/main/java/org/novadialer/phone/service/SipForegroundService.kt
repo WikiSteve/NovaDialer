@@ -169,7 +169,11 @@ class SipForegroundService : Service() {
                     pendingNetworkRefresh?.let { mainHandler.removeCallbacks(it) }
                     val task = Runnable {
                         pendingNetworkRefresh = null
-                        runCatching { NovaDialerApp.instance.callCoordinator.onNetworkAvailable() }
+                        runCatching {
+                            val app = NovaDialerApp.instance
+                            app.callCoordinator.onNetworkAvailable()
+                            app.pushNotificationManager.onNetworkAvailable()
+                        }
                     }
                     pendingNetworkRefresh = task
                     mainHandler.postDelayed(task, 1200L)

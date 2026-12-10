@@ -366,7 +366,11 @@ class EmbeddedTailscaleManager(
         if (st != EmbeddedTailscaleState.RUNNING && st != EmbeddedTailscaleState.STARTING) return null
         val host = remoteHost.trim()
         if (host.isEmpty()) return null
-        val normalizedTransport = if (transport.equals("TCP", ignoreCase = true)) "TCP" else "UDP"
+        val normalizedTransport = when {
+            transport.equals("TCP", ignoreCase = true) -> "TCP"
+            transport.equals("TLS", ignoreCase = true) -> "TLS"
+            else -> "UDP"
+        }
         val key = "${host.lowercase()}:$remotePort:$normalizedTransport"
         relayPorts[key]?.let { if (it > 0) return it }
         if (st != EmbeddedTailscaleState.RUNNING) return null

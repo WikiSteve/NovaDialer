@@ -1742,58 +1742,60 @@ private fun SipAccountEditorDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = selectedProviderLabel,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.provider_label)) },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = if (providerMenuExpanded) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
-                                contentDescription = null
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clickable { providerMenuExpanded = true }
-                    )
-                    DropdownMenu(
-                        expanded = providerMenuExpanded,
-                        onDismissRequest = { providerMenuExpanded = false }
-                    ) {
-                        ProviderPreset.entries.forEach { p ->
-                            val itemLabel = if (p.nameRes != null) {
-                                stringResource(p.nameRes)
-                            } else if (p.regionTag.isNotEmpty()) {
-                                "${p.brandName} (${p.regionTag})"
-                            } else {
-                                p.brandName
-                            }
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = itemLabel,
-                                        fontWeight = if (preset == p) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (preset == p) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                onClick = {
-                                    preset = p
-                                    if (p.defaultDomain.isNotEmpty()) domain = p.defaultDomain
-                                    port = p.defaultPort.toString()
-                                    transport = p.defaultTransport
-                                    useEmbeddedTailscale = (p == ProviderPreset.TAILSCALE_PBX)
-                                    if (displayName.isBlank() && p != ProviderPreset.CUSTOM) {
-                                        displayName = p.brandName
-                                    }
-                                    providerMenuExpanded = false
+                if (existing == null) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = selectedProviderLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.provider_label)) },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = if (providerMenuExpanded) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
+                                    contentDescription = null
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable { providerMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = providerMenuExpanded,
+                            onDismissRequest = { providerMenuExpanded = false }
+                        ) {
+                            ProviderPreset.entries.forEach { p ->
+                                val itemLabel = if (p.nameRes != null) {
+                                    stringResource(p.nameRes)
+                                } else if (p.regionTag.isNotEmpty()) {
+                                    "${p.brandName} (${p.regionTag})"
+                                } else {
+                                    p.brandName
                                 }
-                            )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = itemLabel,
+                                            fontWeight = if (preset == p) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (preset == p) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    },
+                                    onClick = {
+                                        preset = p
+                                        if (p.defaultDomain.isNotEmpty()) domain = p.defaultDomain
+                                        port = p.defaultPort.toString()
+                                        transport = p.defaultTransport
+                                        useEmbeddedTailscale = (p == ProviderPreset.TAILSCALE_PBX)
+                                        if (displayName.isBlank() && p != ProviderPreset.CUSTOM) {
+                                            displayName = p.brandName
+                                        }
+                                        providerMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

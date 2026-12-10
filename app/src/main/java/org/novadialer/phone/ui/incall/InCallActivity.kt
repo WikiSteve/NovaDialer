@@ -42,8 +42,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMerge
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -54,11 +56,13 @@ import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.HeadsetMic
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SimCard
@@ -96,6 +100,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -110,6 +115,7 @@ import org.novadialer.phone.model.AudioRoute
 import org.novadialer.phone.model.CallPhase
 import org.novadialer.phone.model.CallTransportType
 import org.novadialer.phone.model.SecondaryCallInfo
+import org.novadialer.phone.model.SipCallStatsSnapshot
 import org.novadialer.phone.model.SipMediaEncryption
 import org.novadialer.phone.model.ThemeMode
 import org.novadialer.phone.model.UnifiedCallInfo
@@ -236,6 +242,7 @@ class InCallActivity : ComponentActivity() {
                             app.callCoordinator.setSipVideoWindows(remote, preview)
                         },
                         onVerifyZrtp = { verified -> app.callCoordinator.verifyZrtpSas(verified) },
+                        onLoadSipCallStats = { callId -> app.callCoordinator.getSipCallStats(callId) },
                         onSwap = { app.callCoordinator.swapCalls() },
                         onMerge = { app.callCoordinator.mergeConference() },
                         onSelectAudioRoute = { app.callCoordinator.selectAudioRoute(it) },
@@ -325,6 +332,7 @@ private fun PixelInCallScreen(
     onSwitchCamera: () -> Unit,
     onBindVideoWindows: (remote: Any?, preview: Any?) -> Unit,
     onVerifyZrtp: (Boolean) -> Unit,
+    onLoadSipCallStats: (String) -> SipCallStatsSnapshot?,
     onSwap: () -> Unit,
     onMerge: () -> Unit,
     onSelectAudioRoute: (AudioRoute) -> Unit,
@@ -334,6 +342,17 @@ private fun PixelInCallScreen(
     val view = LocalView.current
     var showAudioDialog by remember { mutableStateOf(false) }
     var showZrtpDialog by remember { mutableStateOf(false) }
+    var showStatsDialog by remember { mutableStateOf(false) }
+    var liveStats by remember(call.callId) { mutableStateOf<SipCallStatsSnapshot?>(null) }
+
+    LaunchedEffect(showStatsDialog, call.callId) {
+        if (showStatsDialog && call.transportType == CallTransportType.SIP) {
+            while (true) {
+                liveStats = onLoadSipCallStats(call.callId)
+                delay(1000L)
+            }
+        }
+    }
     var dtmfTyped by remember(call.callId) { mutableStateOf("") }
     var remoteTextureView by remember { mutableStateOf<TextureView?>(null) }
     var previewTextureView by remember { mutableStateOf<TextureView?>(null) }
@@ -507,6 +526,28 @@ private fun PixelInCallScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = encBg
+                            )
+                        }
+                    }
+                }
+
+                if (call.transportType == CallTransportType.SIP && call.phase != CallPhase.INCOMING) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { showStatsDialog = true }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = stringResource(R.string.call_stats_title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -710,17 +751,32 @@ private fun PixelInCallScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
-                                    val initial = call.remoteName.ifBlank { call.remoteNumber }
-                                        .firstOrNull { it.isLetterOrDigit() }
-                                        ?.uppercaseChar()
-                                        ?.toString()
-                                        ?: "?"
-                                    Text(
-                                        text = initial,
-                                        fontSize = 54.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
+                                    val displayLabel = call.remoteName.trim()
+                                    val looksLikeUriOrNumber = displayLabel.isBlank() ||
+                                        displayLabel.startsWith("sip:", ignoreCase = true) ||
+                                        displayLabel.startsWith("sips:", ignoreCase = true) ||
+                                        displayLabel.contains('@') ||
+                                        displayLabel.none { it.isLetter() }
+                                    val letterInitial = if (looksLikeUriOrNumber) {
+                                        null
+                                    } else {
+                                        displayLabel.firstOrNull { it.isLetter() }?.uppercaseChar()?.toString()
+                                    }
+                                    if (letterInitial != null) {
+                                        Text(
+                                            text = letterInitial,
+                                            fontSize = 54.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(64.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1046,6 +1102,76 @@ private fun PixelInCallScreen(
         )
     }
 
+    if (showStatsDialog && call.transportType == CallTransportType.SIP) {
+        val st = liveStats
+        AlertDialog(
+            onDismissRequest = { showStatsDialog = false },
+            icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
+            title = { Text(stringResource(R.string.call_stats_title)) },
+            text = {
+                if (st == null) {
+                    Text(
+                        text = stringResource(R.string.call_stats_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (st.remotePeer.isNotBlank()) {
+                            CallStatRow("Peer", st.remotePeer)
+                        }
+                        if (st.sipCallId.isNotBlank()) {
+                            CallStatRow("Call-ID", st.sipCallId)
+                        }
+                        val codecText = if (st.audioSampleRateHz > 0) {
+                            "${st.audioCodec} (${st.audioSampleRateHz} Hz)"
+                        } else st.audioCodec
+                        CallStatRow("Audio", codecText)
+                        if (st.videoCodec.isNotBlank()) {
+                            CallStatRow("Video", st.videoCodec)
+                        }
+                        CallStatRow("Encryption", st.encryption)
+                        CallStatRow(
+                            "RX",
+                            String.format(
+                                Locale.US,
+                                "%.1f kbps • %d pkts • %.1f%% loss",
+                                st.downloadKbps,
+                                st.packetsRecv,
+                                st.lossRateRxPercent
+                            )
+                        )
+                        CallStatRow(
+                            "TX",
+                            String.format(
+                                Locale.US,
+                                "%.1f kbps • %d pkts • %.1f%% loss",
+                                st.uploadKbps,
+                                st.packetsSent,
+                                st.lossRateTxPercent
+                            )
+                        )
+                        if (st.discardedPackets > 0) {
+                            CallStatRow("Discarded", "${st.discardedPackets} pkts")
+                        }
+                        CallStatRow("Jitter", String.format(Locale.US, "%.1f ms", st.jitterMs))
+                        CallStatRow("RTT", String.format(Locale.US, "%.1f ms", st.roundTripMs))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showStatsDialog = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+        )
+    }
+
     if (showAudioDialog) {
         AlertDialog(
             onDismissRequest = { showAudioDialog = false },
@@ -1233,6 +1359,32 @@ private fun InCallDtmfKeypad(onDigit: (Char) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CallStatRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 12.dp)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontFamily = FontFamily.Monospace,
+                textDirection = TextDirection.Ltr
+            ),
+            textAlign = TextAlign.End,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 

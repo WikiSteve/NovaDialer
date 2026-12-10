@@ -71,7 +71,10 @@ class NovaDialerApp : Application() {
                 }
             },
             onNetworkRecovered = {
-                if (::callCoordinator.isInitialized && sipAccountRepository.getAccounts().any { it.enabled && it.useEmbeddedTailscale }) {
+                if (::callCoordinator.isInitialized && sipAccountRepository.getAccounts().any {
+                        it.enabled && (it.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(it.domain))
+                    }
+                ) {
                     callCoordinator.onSipLog("Network switched while Tailscale active — refreshing SIP registrations")
                     callCoordinator.refreshSipRegistrations()
                 }
