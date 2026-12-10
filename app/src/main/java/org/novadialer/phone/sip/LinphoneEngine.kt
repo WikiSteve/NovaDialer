@@ -197,6 +197,7 @@ class LinphoneEngine(
         }
 
         core.addListener(coreListener)
+        CorePreStartHook.apply(core)
         core.start()
         val videoTypes = runCatching { core.videoPayloadTypes }.getOrDefault(emptyArray())
         // Enable standard interoperable video codecs (VP8, H264, H263/H263-1998) for Asterisk/PBX compatibility

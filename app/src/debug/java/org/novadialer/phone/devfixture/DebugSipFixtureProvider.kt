@@ -33,6 +33,13 @@ class DebugSipFixtureProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         val ctx = context ?: return false
         try {
+            // Register the WAV pre-start hook now (providers run before the
+            // engine is created); it is a no-op unless a fixture is staged.
+            WavFixture.register(ctx)
+        } catch (e: Exception) {
+            Log.w(TAG, "WAV fixture registration failed: ${e.javaClass.simpleName}")
+        }
+        try {
             importStagedFixture(
                 ctx,
                 SipAccountRepository(ctx),
