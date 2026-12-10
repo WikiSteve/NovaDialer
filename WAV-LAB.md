@@ -53,3 +53,8 @@ passed all 126 JVM tests. Its signed debug APK was byte-identical to the
 APK used for the x86 runtime pass, SHA-256
 `af41324a331f15e1c1e6ef704a1aa52e3d24368289af3e6cc7a22606ae72dbe6`.
 The release APK excluded the debug fixture markers.
+
+The clean ARM64 replay also executed 88 Gradle tasks and reproduced the
+signed debug APK used for both handset tests, SHA-256
+`92c0ac41434e2e803055eecd28f7d8af32c6a08c0b7dff885b803a6441518662`.
+Its release APK also passed the fixture marker scan.
