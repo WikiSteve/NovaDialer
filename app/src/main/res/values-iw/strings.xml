@@ -299,4 +299,8 @@
     <string name="battery_opt_action">הגדרות</string>
     <string name="sip_log_copy">העתק יומן</string>
     <string name="sip_log_copied">יומן SIP הועתק</string>
+    <string name="notif_connecting">מתחבר ל-SIP&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP לא מחובר (0/%1$d)</string>
+    <string name="sip_log_toggle">הקלטת יומן</string>
+    <string name="sip_log_clear">נקה</string>
 </resources>

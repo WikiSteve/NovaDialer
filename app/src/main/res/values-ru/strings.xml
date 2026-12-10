@@ -312,4 +312,8 @@
     <string name="battery_opt_action">Настройки</string>
     <string name="sip_log_copy">Копировать лог</string>
     <string name="sip_log_copied">SIP-лог скопирован в буфер</string>
+    <string name="notif_connecting">SIP подключение&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP не в сети (0/%1$d)</string>
+    <string name="sip_log_toggle">Запись логов</string>
+    <string name="sip_log_clear">Очистить</string>
 </resources>

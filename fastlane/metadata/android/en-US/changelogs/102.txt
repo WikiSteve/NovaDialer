@@ -1,3 +1,5 @@
-- Added distributionSha256Sum verification to gradle-wrapper.properties for supply-chain security (F-Droid scanner).
-- Removed stray tailscale-bridge-sources.jar from repository and ignored generated JAR artifacts.
-- Added opt-in per-ABI split APK builds (arm64-v8a, armeabi-v7a, universal) and stripped ~8.5 MB of unused Linphone sample audio assets (~21-22 MB per ABI, ready for IzzyOnDroid).
+- Fixed built-in Tailscale (tsnet) UDP relay IPv4 bind and TLS relay routing.
+- Fixed SIP account number edits leaving stale auth credentials in Linphone Core.
+- Improved boot auto-start (QUICKBOOT / app update) and automatic SIP recovery when network connects.
+- Fixed "0 of 1" notification status text and added Clear + Record toggle to SIP Log.
+- Merged PR #18 (stale hangup fix), added per-ABI split APKs (~21-22 MB), and added Gradle SHA-256 verification.

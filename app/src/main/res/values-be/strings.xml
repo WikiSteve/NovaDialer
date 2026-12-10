@@ -299,4 +299,8 @@
     <string name="battery_opt_action">Налады</string>
     <string name="sip_log_copy">Капіяваць лог</string>
     <string name="sip_log_copied">SIP-лог скапіяваны</string>
+    <string name="notif_connecting">SIP падключэнне&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP па-за сеткай (0/%1$d)</string>
+    <string name="sip_log_toggle">Запіс логаў</string>
+    <string name="sip_log_clear">Ачысціць</string>
 </resources>

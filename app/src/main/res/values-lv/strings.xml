@@ -299,4 +299,8 @@
     <string name="battery_opt_action">Iestatījumi</string>
     <string name="sip_log_copy">Kopēt žurnālu</string>
     <string name="sip_log_copied">SIP žurnāls nokopēts</string>
+    <string name="notif_connecting">SIP savienojas&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP bezsaistē (0/%1$d)</string>
+    <string name="sip_log_toggle">Ierakstīt žurnālu</string>
+    <string name="sip_log_clear">Notīrīt</string>
 </resources>

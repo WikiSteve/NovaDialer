@@ -299,4 +299,8 @@
     <string name="battery_opt_action">設定</string>
     <string name="sip_log_copy">複製日誌</string>
     <string name="sip_log_copied">已複製 SIP 日誌</string>
+    <string name="notif_connecting">SIP 正在連線&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP 離線 (0/%1$d)</string>
+    <string name="sip_log_toggle">記錄日誌</string>
+    <string name="sip_log_clear">清除</string>
 </resources>

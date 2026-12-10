@@ -14,9 +14,15 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -38,7 +44,11 @@ import org.novadialer.phone.ui.incall.InCallActivity
 class SipForegroundService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var wifiLock: WifiManager.WifiLock? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var initialNetworkSeen = false
+    private var pendingNetworkRefresh: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -72,6 +82,7 @@ class SipForegroundService : Service() {
             return
         }
         acquireWifiLock()
+        registerNetworkRecoveryCallback()
 
         val app = NovaDialerApp.instance
         app.embeddedTailscaleManager.startIfEnabled()
@@ -111,6 +122,7 @@ class SipForegroundService : Service() {
 
     override fun onDestroy() {
         if (activeInstance === this) activeInstance = null
+        unregisterNetworkRecoveryCallback()
         releaseWifiLock()
         NovaDialerApp.instance.pushNotificationManager.stop()
         NovaDialerApp.instance.embeddedTailscaleManager.stop()
@@ -140,6 +152,44 @@ class SipForegroundService : Service() {
             if (wifiLock?.isHeld == true) wifiLock?.release()
         }
         wifiLock = null
+    }
+
+    private fun registerNetworkRecoveryCallback() {
+        runCatching {
+            val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (!initialNetworkSeen) {
+                        initialNetworkSeen = true
+                        return
+                    }
+                    pendingNetworkRefresh?.let { mainHandler.removeCallbacks(it) }
+                    val task = Runnable {
+                        pendingNetworkRefresh = null
+                        runCatching { NovaDialerApp.instance.callCoordinator.onNetworkAvailable() }
+                    }
+                    pendingNetworkRefresh = task
+                    mainHandler.postDelayed(task, 1200L)
+                }
+            }
+            cm.registerNetworkCallback(req, cb)
+            networkCallback = cb
+        }
+    }
+
+    private fun unregisterNetworkRecoveryCallback() {
+        pendingNetworkRefresh?.let { mainHandler.removeCallbacks(it) }
+        pendingNetworkRefresh = null
+        networkCallback?.let { cb ->
+            runCatching {
+                val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                cm.unregisterNetworkCallback(cb)
+            }
+        }
+        networkCallback = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -461,11 +511,14 @@ class SipForegroundService : Service() {
             val app = NovaDialerApp.instance
             val accounts = app.sipAccountRepository.getAccounts().filter { it.enabled }
             val statuses = app.callCoordinator.accountStatuses.value
-            val registeredCount = statuses.values.count { it.state == RegistrationState.REGISTERED }
+            val registeredCount = accounts.count { statuses[it.id]?.state == RegistrationState.REGISTERED }
+            val registeringCount = accounts.count { statuses[it.id]?.state == RegistrationState.REGISTERING }
 
             val text = when {
                 accounts.isEmpty() -> context.getString(R.string.notif_no_accounts)
                 registeredCount == accounts.size -> context.getString(R.string.notif_all_online, registeredCount, accounts.size)
+                registeredCount == 0 && registeringCount > 0 -> context.getString(R.string.notif_connecting, accounts.size)
+                registeredCount == 0 -> context.getString(R.string.notif_offline, accounts.size)
                 else -> context.getString(R.string.notif_partial_online, registeredCount, accounts.size)
             }
 

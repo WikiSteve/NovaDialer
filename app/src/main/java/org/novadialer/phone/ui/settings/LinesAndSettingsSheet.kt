@@ -134,6 +134,9 @@ fun LinesAndSettingsSheet(
     sipAccounts: List<SipAccount>,
     statuses: Map<String, AccountStatus>,
     sipLogsFlow: StateFlow<List<String>>,
+    sipLoggingEnabledFlow: StateFlow<Boolean>,
+    onSetSipLoggingEnabled: (Boolean) -> Unit,
+    onClearSipLogs: () -> Unit,
     tailscaleStatus: TailscaleStatus,
     embeddedTailscaleStatus: EmbeddedTailscaleStatus,
     currentTailscaleAuthKey: String,
@@ -1147,7 +1150,12 @@ fun LinesAndSettingsSheet(
             // Lazy SIP Log panel: subscribes to sipLogsFlow ONLY when expanded
             if (showSipLogs) {
                 item(key = "sip_log_panel", contentType = "sip_logs") {
-                    SipLogPanel(sipLogsFlow = sipLogsFlow)
+                    SipLogPanel(
+                        sipLogsFlow = sipLogsFlow,
+                        sipLoggingEnabledFlow = sipLoggingEnabledFlow,
+                        onSetSipLoggingEnabled = onSetSipLoggingEnabled,
+                        onClearSipLogs = onClearSipLogs
+                    )
                 }
             }
         }
@@ -1558,9 +1566,15 @@ fun LinesAndSettingsSheet(
 }
 
 @Composable
-private fun SipLogPanel(sipLogsFlow: StateFlow<List<String>>) {
+private fun SipLogPanel(
+    sipLogsFlow: StateFlow<List<String>>,
+    sipLoggingEnabledFlow: StateFlow<Boolean>,
+    onSetSipLoggingEnabled: (Boolean) -> Unit,
+    onClearSipLogs: () -> Unit
+) {
     val context = LocalContext.current
     val sipLogs by sipLogsFlow.collectAsState()
+    val loggingEnabled by sipLoggingEnabledFlow.collectAsState()
     val lines = remember(sipLogs) { if (sipLogs.isEmpty()) listOf("—") else sipLogs.asReversed() }
     Surface(
         shape = RoundedCornerShape(14.dp),
@@ -1568,27 +1582,51 @@ private fun SipLogPanel(sipLogsFlow: StateFlow<List<String>>) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            if (sipLogs.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = {
-                            val header = "NovaDialer ${org.novadialer.phone.BuildConfig.VERSION_NAME} (API ${Build.VERSION.SDK_INT})"
-                            val payload = (listOf(header) + sipLogs).joinToString("\n")
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("NovaDialer SIP Log", payload))
-                            Toast.makeText(context, R.string.sip_log_copied, Toast.LENGTH_SHORT).show()
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.sip_log_copy), style = MaterialTheme.typography.labelMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.sip_log_toggle),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Switch(
+                        checked = loggingEnabled,
+                        onCheckedChange = onSetSipLoggingEnabled
+                    )
+                }
+                if (sipLogs.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = onClearSipLogs,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.sip_log_clear), style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(
+                            onClick = {
+                                val header = "NovaDialer ${org.novadialer.phone.BuildConfig.VERSION_NAME} (API ${Build.VERSION.SDK_INT})"
+                                val payload = (listOf(header) + sipLogs).joinToString("\n")
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("NovaDialer SIP Log", payload))
+                                Toast.makeText(context, R.string.sip_log_copied, Toast.LENGTH_SHORT).show()
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.sip_log_copy), style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
+            Spacer(Modifier.height(4.dp))
             lines.forEach { logLine ->
                 Text(
                     text = logLine,
@@ -1662,19 +1700,19 @@ private fun SipAccountEditorDialog(
     onSave: (SipAccount) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var preset by remember { mutableStateOf(existing?.preset ?: ProviderPreset.LOCAL_PBX) }
-    var displayName by remember { mutableStateOf(existing?.displayName ?: "") }
-    var username by remember { mutableStateOf(existing?.username ?: "") }
-    var password by remember { mutableStateOf(existing?.password ?: "") }
-    var domain by remember { mutableStateOf(existing?.domain ?: preset.defaultDomain) }
-    var port by remember { mutableStateOf((existing?.port ?: preset.defaultPort).toString()) }
-    var transport by remember { mutableStateOf(existing?.transport ?: preset.defaultTransport) }
-    var authUsername by remember { mutableStateOf(existing?.authUsername ?: "") }
-    var outboundProxy by remember { mutableStateOf(existing?.outboundProxy ?: "") }
-    var useEmbeddedTailscale by remember { mutableStateOf(existing?.useEmbeddedTailscale ?: false) }
-    var mediaEncryption by remember { mutableStateOf(existing?.mediaEncryption ?: SipMediaEncryption.NONE) }
-    var mediaEncryptionMandatory by remember { mutableStateOf(existing?.mediaEncryptionMandatory ?: false) }
-    var showPassword by remember { mutableStateOf(false) }
+    var preset by remember(existing) { mutableStateOf(existing?.preset ?: ProviderPreset.LOCAL_PBX) }
+    var displayName by remember(existing) { mutableStateOf(existing?.displayName ?: "") }
+    var username by remember(existing) { mutableStateOf(existing?.username ?: "") }
+    var password by remember(existing) { mutableStateOf(existing?.password ?: "") }
+    var domain by remember(existing) { mutableStateOf(existing?.domain ?: preset.defaultDomain) }
+    var port by remember(existing) { mutableStateOf((existing?.port ?: preset.defaultPort).toString()) }
+    var transport by remember(existing) { mutableStateOf(existing?.transport ?: preset.defaultTransport) }
+    var authUsername by remember(existing) { mutableStateOf(existing?.authUsername ?: "") }
+    var outboundProxy by remember(existing) { mutableStateOf(existing?.outboundProxy ?: "") }
+    var useEmbeddedTailscale by remember(existing) { mutableStateOf(existing?.useEmbeddedTailscale ?: false) }
+    var mediaEncryption by remember(existing) { mutableStateOf(existing?.mediaEncryption ?: SipMediaEncryption.NONE) }
+    var mediaEncryptionMandatory by remember(existing) { mutableStateOf(existing?.mediaEncryptionMandatory ?: false) }
+    var showPassword by remember(existing) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -299,4 +299,8 @@
     <string name="battery_opt_action">Nustatymai</string>
     <string name="sip_log_copy">Kopijuoti žurnalą</string>
     <string name="sip_log_copied">SIP žurnalas nukopijuotas</string>
+    <string name="notif_connecting">SIP jungiamasi&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP neprisijungta (0/%1$d)</string>
+    <string name="sip_log_toggle">Įrašyti žurnalą</string>
+    <string name="sip_log_clear">Išvalyti</string>
 </resources>

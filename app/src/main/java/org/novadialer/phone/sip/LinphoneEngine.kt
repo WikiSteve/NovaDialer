@@ -424,9 +424,21 @@ class LinphoneEngine(
             addAccount(acc, sig, relayPort, contactParams)
         }
 
-        wanted.values.firstOrNull()?.let { first ->
-            accounts[first.id]?.let { core.setDefaultAccount(it) }
+        // Purge any orphaned accounts in liblinphone Core (e.g. after editing username/domain)
+        val liveSet = accounts.values.toList()
+        core.accountList.forEach { coreAcc ->
+            if (liveSet.none { it === coreAcc }) {
+                runCatching {
+                    val p = coreAcc.params.clone()
+                    p.isRegisterEnabled = false
+                    coreAcc.params = p
+                }
+                runCatching { core.removeAccount(coreAcc) }
+            }
         }
+
+        val firstAcc = wanted.values.firstOrNull()?.let { accounts[it.id] }
+        runCatching { core.defaultAccount = firstAcc }
     }
 
     fun refreshRegistrations() {
@@ -457,6 +469,30 @@ class LinphoneEngine(
         if (failedIds.isNotEmpty()) {
             log("App resumed — recovering ${failedIds.size} failed SIP account(s)")
             failedIds.forEach { id ->
+                consecutive503Failures.remove(id)
+                cancelRecovery(id)
+                accountMeta[id]?.let { meta ->
+                    if (meta.useEmbeddedTailscale || TailscaleMonitor.isTailscaleAddress(meta.domain)) {
+                        onTransportRecovery(meta)
+                    }
+                }
+            }
+            core.refreshRegisters()
+        }
+    }
+
+    fun onNetworkAvailable() {
+        if (accounts.isEmpty()) return
+        if (core.isInBackground) {
+            runCatching { core.enterForeground() }
+        }
+        runCatching { core.isNetworkReachable = true }
+        val needRecovery = accounts.entries
+            .filter { (_, acc) -> acc.state != LinRegState.Ok }
+            .map { it.key }
+        if (needRecovery.isNotEmpty()) {
+            log("Network available — refreshing ${needRecovery.size} SIP account(s)")
+            needRecovery.forEach { id ->
                 consecutive503Failures.remove(id)
                 cancelRecovery(id)
                 accountMeta[id]?.let { meta ->
@@ -572,9 +608,47 @@ class LinphoneEngine(
         cancelRecovery(id)
         consecutive503Failures.remove(id)
         val linAccount = accounts.remove(id) ?: return
-        accountMeta.remove(id)
+        val prevMeta = accountMeta.remove(id)
         signatures.remove(id)
+        runCatching {
+            val params = linAccount.params.clone()
+            if (params.isRegisterEnabled) {
+                params.isRegisterEnabled = false
+                linAccount.params = params
+            }
+        }
         runCatching { core.removeAccount(linAccount) }
+        // Remove stale AuthInfo for the old username/authUser so editing a SIP number
+        // can never leave previous credentials active in liblinphone Core.
+        val oldDomain = prevMeta?.domain?.trim()
+            ?: runCatching { linAccount.params.identityAddress?.domain }.getOrNull().orEmpty()
+        val oldUsers = buildSet {
+            prevMeta?.cleanUser?.takeIf { it.isNotBlank() }?.let { add(it) }
+            prevMeta?.authUsername?.trim()?.takeIf { it.isNotBlank() }?.let { add(it) }
+            runCatching { linAccount.params.identityAddress?.username }.getOrNull()
+                ?.takeIf { it.isNotBlank() }?.let { add(it) }
+        }
+        if (oldUsers.isNotEmpty() && oldDomain.isNotBlank()) {
+            val activeKeys = accountMeta.values.flatMap { m ->
+                val d = m.domain.trim().lowercase()
+                listOfNotNull(
+                    m.cleanUser.takeIf { it.isNotBlank() }?.let { "$it@$d" },
+                    m.authUsername.trim().takeIf { it.isNotBlank() }?.let { "$it@$d" }
+                )
+            }.toSet()
+            core.authInfoList.forEach { info ->
+                val infoDomain = info.domain.orEmpty().trim()
+                if (!infoDomain.equals(oldDomain, ignoreCase = true)) return@forEach
+                val u = info.username.orEmpty()
+                val uid = info.userid.orEmpty()
+                val matchesOld = u in oldUsers || uid in oldUsers
+                val stillUsed = "$u@${infoDomain.lowercase()}" in activeKeys ||
+                    (uid.isNotBlank() && "$uid@${infoDomain.lowercase()}" in activeKeys)
+                if (matchesOld && !stillUsed) {
+                    runCatching { core.removeAuthInfo(info) }
+                }
+            }
+        }
         listener.onRegistrationChanged(AccountStatus(id, RegistrationState.UNREGISTERED))
     }
 
@@ -669,6 +743,7 @@ class LinphoneEngine(
             log("Call failed: cannot create call params")
             return null
         }
+        runCatching { core.defaultAccount = linAccount }
         params.setAccount(linAccount)
         params.mediaEncryption = toLinphoneEncryption(meta.mediaEncryption)
         params.isVideoEnabled = withVideo

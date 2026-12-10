@@ -299,4 +299,8 @@
     <string name="battery_opt_action">تەڭشەكلەر</string>
     <string name="sip_log_copy">خاتىرىنى كۆچۈرۈش</string>
     <string name="sip_log_copied">SIP خاتىرىسى كۆچۈرۈلدى</string>
+    <string name="notif_connecting">SIP ئۇلىنىۋاتىدۇ&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP تور سىرتىدا (0/%1$d)</string>
+    <string name="sip_log_toggle">خاتىرە يېزىش</string>
+    <string name="sip_log_clear">تازىلاش</string>
 </resources>

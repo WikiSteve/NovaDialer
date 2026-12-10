@@ -312,4 +312,8 @@
     <string name="battery_opt_action">Settings</string>
     <string name="sip_log_copy">Copy log</string>
     <string name="sip_log_copied">SIP log copied to clipboard</string>
+    <string name="notif_connecting">SIP Connecting&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP Offline (0/%1$d)</string>
+    <string name="sip_log_toggle">Record logs</string>
+    <string name="sip_log_clear">Clear</string>
 </resources>

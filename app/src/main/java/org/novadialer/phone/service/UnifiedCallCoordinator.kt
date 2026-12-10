@@ -131,6 +131,17 @@ class UnifiedCallCoordinator(
     private val _sipLogs = MutableStateFlow<List<String>>(emptyList())
     val sipLogs: StateFlow<List<String>> = _sipLogs.asStateFlow()
 
+    private val _sipLoggingEnabled = MutableStateFlow(true)
+    val sipLoggingEnabled: StateFlow<Boolean> = _sipLoggingEnabled.asStateFlow()
+
+    fun setSipLoggingEnabled(enabled: Boolean) {
+        _sipLoggingEnabled.value = enabled
+    }
+
+    fun clearSipLogs() {
+        _sipLogs.value = emptyList()
+    }
+
     private val _lastStrictError = MutableStateFlow<String?>(null)
     val lastStrictError: StateFlow<String?> = _lastStrictError.asStateFlow()
 
@@ -713,6 +724,14 @@ class UnifiedCallCoordinator(
         engine?.onAppForeground()
     }
 
+    fun onNetworkAvailable() {
+        val accounts = sipAccountRepository.getAccounts()
+        if (accounts.none { it.enabled }) return
+        val eng = ensureEngine() ?: return
+        eng.syncAccounts(accounts)
+        eng.onNetworkAvailable()
+    }
+
     fun onPushWakeReceived() {
         val accounts = sipAccountRepository.getAccounts()
         if (accounts.none { it.enabled }) return
@@ -1146,6 +1165,7 @@ class UnifiedCallCoordinator(
     }
 
     override fun onSipLog(line: String) {
+        if (!_sipLoggingEnabled.value) return
         val stamped = "${LocalTime.now().format(timeFormatter)}  $line"
         _sipLogs.value = (_sipLogs.value + stamped).takeLast(60)
     }

@@ -299,4 +299,8 @@
     <string name="battery_opt_action">Asetukset</string>
     <string name="sip_log_copy">Kopioi loki</string>
     <string name="sip_log_copied">SIP-loki kopioitu</string>
+    <string name="notif_connecting">SIP yhdistetään&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP offline-tilassa (0/%1$d)</string>
+    <string name="sip_log_toggle">Tallenna loki</string>
+    <string name="sip_log_clear">Tyhjennä</string>
 </resources>

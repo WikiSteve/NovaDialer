@@ -299,4 +299,8 @@
     <string name="battery_opt_action">設定</string>
     <string name="sip_log_copy">ログをコピー</string>
     <string name="sip_log_copied">SIPログをコピーしました</string>
+    <string name="notif_connecting">SIP 接続中&#8230; (0/%1$d)</string>
+    <string name="notif_offline">SIP オフライン (0/%1$d)</string>
+    <string name="sip_log_toggle">ログを記録</string>
+    <string name="sip_log_clear">クリア</string>
 </resources>
