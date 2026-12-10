@@ -36,6 +36,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.ArrowDropUp
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BatteryAlert
@@ -59,6 +61,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -1713,6 +1717,16 @@ private fun SipAccountEditorDialog(
     var mediaEncryption by remember(existing) { mutableStateOf(existing?.mediaEncryption ?: SipMediaEncryption.NONE) }
     var mediaEncryptionMandatory by remember(existing) { mutableStateOf(existing?.mediaEncryptionMandatory ?: false) }
     var showPassword by remember(existing) { mutableStateOf(false) }
+    var providerMenuExpanded by remember { mutableStateOf(false) }
+    var encryptionMenuExpanded by remember { mutableStateOf(false) }
+
+    val selectedProviderLabel = if (preset.nameRes != null) {
+        stringResource(preset.nameRes!!)
+    } else if (preset.regionTag.isNotEmpty()) {
+        "${preset.brandName} (${preset.regionTag})"
+    } else {
+        preset.brandName
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1728,33 +1742,59 @@ private fun SipAccountEditorDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(stringResource(R.string.provider_label), style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    ProviderPreset.entries.forEach { p ->
-                        val chipLabel = if (p.nameRes != null) {
-                            stringResource(p.nameRes)
-                        } else if (p.regionTag.isNotEmpty()) {
-                            "${p.brandName} (${p.regionTag})"
-                        } else {
-                            p.brandName
-                        }
-                        FilterChip(
-                            selected = preset == p,
-                            onClick = {
-                                preset = p
-                                if (p.defaultDomain.isNotEmpty()) domain = p.defaultDomain
-                                port = p.defaultPort.toString()
-                                transport = p.defaultTransport
-                                useEmbeddedTailscale = (p == ProviderPreset.TAILSCALE_PBX)
-                                if (displayName.isBlank() && p != ProviderPreset.CUSTOM) {
-                                    displayName = p.brandName
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = selectedProviderLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.provider_label)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = if (providerMenuExpanded) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { providerMenuExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = providerMenuExpanded,
+                        onDismissRequest = { providerMenuExpanded = false }
+                    ) {
+                        ProviderPreset.entries.forEach { p ->
+                            val itemLabel = if (p.nameRes != null) {
+                                stringResource(p.nameRes)
+                            } else if (p.regionTag.isNotEmpty()) {
+                                "${p.brandName} (${p.regionTag})"
+                            } else {
+                                p.brandName
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = itemLabel,
+                                        fontWeight = if (preset == p) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (preset == p) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    preset = p
+                                    if (p.defaultDomain.isNotEmpty()) domain = p.defaultDomain
+                                    port = p.defaultPort.toString()
+                                    transport = p.defaultTransport
+                                    useEmbeddedTailscale = (p == ProviderPreset.TAILSCALE_PBX)
+                                    if (displayName.isBlank() && p != ProviderPreset.CUSTOM) {
+                                        displayName = p.brandName
+                                    }
+                                    providerMenuExpanded = false
                                 }
-                            },
-                            label = { Text(chipLabel, maxLines = 1) }
-                        )
+                            )
+                        }
                     }
                 }
 
@@ -1820,22 +1860,48 @@ private fun SipAccountEditorDialog(
                     }
                 }
 
-                Text(stringResource(R.string.media_encryption_label), style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    SipMediaEncryption.entries.forEach { enc ->
-                        FilterChip(
-                            selected = mediaEncryption == enc,
-                            onClick = {
-                                mediaEncryption = enc
-                                if (enc == SipMediaEncryption.NONE) {
-                                    mediaEncryptionMandatory = false
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = stringResource(mediaEncryption.labelRes),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(stringResource(R.string.media_encryption_label)) },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = if (encryptionMenuExpanded) Icons.Rounded.ArrowDropUp else Icons.Rounded.ArrowDropDown,
+                                contentDescription = null
+                            )
+                        },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { encryptionMenuExpanded = true }
+                    )
+                    DropdownMenu(
+                        expanded = encryptionMenuExpanded,
+                        onDismissRequest = { encryptionMenuExpanded = false }
+                    ) {
+                        SipMediaEncryption.entries.forEach { enc ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(enc.labelRes),
+                                        fontWeight = if (mediaEncryption == enc) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (mediaEncryption == enc) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    mediaEncryption = enc
+                                    if (enc == SipMediaEncryption.NONE) {
+                                        mediaEncryptionMandatory = false
+                                    }
+                                    encryptionMenuExpanded = false
                                 }
-                            },
-                            label = { Text(stringResource(enc.labelRes)) }
-                        )
+                            )
+                        }
                     }
                 }
                 if (mediaEncryption != SipMediaEncryption.NONE) {
