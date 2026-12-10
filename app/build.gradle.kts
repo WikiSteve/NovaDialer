@@ -27,8 +27,8 @@ android {
         applicationId = "org.novadialer.phone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.1.7"
+        versionCode = 11
+        versionName = "1.1.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -126,7 +126,7 @@ if (enableAbiSplits) {
     )
     androidComponents {
         onVariants { variant ->
-            val baseCode = android.defaultConfig.versionCode ?: 10
+            val baseCode = android.defaultConfig.versionCode ?: 11
             variant.outputs.forEach { output ->
                 val abiFilter = output.filters
                     .find { it.filterType == FilterConfiguration.FilterType.ABI }

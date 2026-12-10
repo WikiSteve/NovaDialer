@@ -1,0 +1,3 @@
+- Added live SIP Call Statistics (i) dialog (codec, sample rate, encryption, RX/TX kbps & loss, jitter, RTT).
+- Fixed numeric/SIP-URI call avatar showing a digit ("1") instead of a person icon, and hid Provider preset dropdown when editing an existing account.
+- Fixed embedded Tailscale TLS->UDP downgrade, duplicate tsnet relay calls, auto-routed Tailnet recovery, ntfy SSE instant reconnect on network return, and SIP chat history (>200 msgs).
