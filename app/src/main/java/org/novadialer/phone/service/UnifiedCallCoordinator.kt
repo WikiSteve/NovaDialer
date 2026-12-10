@@ -1198,7 +1198,12 @@ class UnifiedCallCoordinator(
             incomingSipUiShownForCallId = null
         }
         val info = _sipActiveCall.value
-        if (info != null && info.callId == callKey) {
+        if (!SipCallNotificationOwnership.mayClearSharedCallNotification(info?.callId, callKey)) {
+            // Stale or duplicate end for a call that is no longer current: the shared
+            // ongoing-call notification and FGS ownership belong to the current call.
+            return
+        }
+        if (info != null) {
             _sipActiveCall.value = null
         }
         SipForegroundService.clearCallNotification(appContext)
