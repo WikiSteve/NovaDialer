@@ -52,7 +52,7 @@ cd "${ROOT_DIR}/tailscale-bridge"
 go test -v ./...
 
 gomobile bind \
-  -target="android/arm64,android/arm" \
+  -target="android/arm64,android/arm,android/amd64" \
   -androidapi 26 \
   -javapkg="org.novadialer" \
   -trimpath \

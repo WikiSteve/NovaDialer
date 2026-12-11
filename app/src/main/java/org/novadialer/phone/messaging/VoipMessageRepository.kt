@@ -108,6 +108,47 @@ class VoipMessageRepository(context: Context) {
         refreshConversations()
     }
 
+    /**
+     * Re-keys a locally queued outgoing row to the transport's message id so the
+     * existing state callbacks (keyed by that id) update the same row.
+     *
+     * Returns true when the external row exists afterwards. If the transport row
+     * is already present the local placeholder is removed instead of duplicated.
+     */
+    fun adoptExternalId(localId: String, externalId: String): Boolean {
+        if (localId == externalId) return true
+        val db = dbHelper.writableDatabase
+        var ok = false
+        db.beginTransaction()
+        try {
+            val externalExists = db.query(
+                TABLE_MESSAGES,
+                arrayOf("id"),
+                "id = ?",
+                arrayOf(externalId),
+                null,
+                null,
+                null
+            ).use { it.moveToFirst() }
+            ok = if (externalExists) {
+                db.delete(TABLE_MESSAGES, "id = ?", arrayOf(localId))
+                true
+            } else {
+                db.update(
+                    TABLE_MESSAGES,
+                    ContentValues().apply { put("id", externalId) },
+                    "id = ?",
+                    arrayOf(localId)
+                ) == 1
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        if (ok) refreshConversations()
+        return ok
+    }
+
     fun markThreadRead(threadKey: String) {
         val values = ContentValues().apply { put("is_read", 1) }
         dbHelper.writableDatabase.update(

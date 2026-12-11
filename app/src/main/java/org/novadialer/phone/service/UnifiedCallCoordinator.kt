@@ -630,11 +630,17 @@ class UnifiedCallCoordinator(
         engine?.applyAudioCodecPreferences(preferences)
     }
 
+    /**
+     * @param persist when false the caller already persisted a QUEUED row and
+     *   owns its later status updates (quick-reply path); the SIP send itself is
+     *   still this one implementation.
+     */
     fun sendSipMessage(
         accountId: String,
         target: String,
         body: String,
-        displayName: String = ""
+        displayName: String = "",
+        persist: Boolean = true
     ): VoipMessageSendResult {
         val cleanTarget = target.trim()
         val cleanBody = body.trim()
@@ -669,31 +675,39 @@ class UnifiedCallCoordinator(
         val msgId = eng.sendSipMessage(accountId, cleanTarget, cleanBody)
         val label = displayName.trim().ifBlank { canonicalRemote.substringBefore('@').ifBlank { canonicalRemote } }
         return if (msgId != null) {
-            voipMessageRepository?.recordOutgoing(
-                accountId = accountId,
-                remoteAddress = canonicalRemote,
-                remoteDisplayName = label,
-                body = cleanBody,
-                status = VoipMessageStatus.SENDING,
-                transport = VoipMessageTransport.SIP_SIMPLE,
-                externalId = msgId
-            )
+            if (persist) {
+                voipMessageRepository?.recordOutgoing(
+                    accountId = accountId,
+                    remoteAddress = canonicalRemote,
+                    remoteDisplayName = label,
+                    body = cleanBody,
+                    status = VoipMessageStatus.SENDING,
+                    transport = VoipMessageTransport.SIP_SIMPLE,
+                    externalId = msgId
+                )
+            }
             VoipMessageSendResult.Dispatched(msgId, canonicalThreadKey)
         } else {
             val stateLabel = appContext.getString((status.state).labelRes)
             val err = appContext.getString(R.string.route_err_sip_offline, account.effectiveLabel, stateLabel)
-            voipMessageRepository?.recordOutgoing(
-                accountId = accountId,
-                remoteAddress = canonicalRemote,
-                remoteDisplayName = label,
-                body = cleanBody,
-                status = VoipMessageStatus.FAILED,
-                transport = VoipMessageTransport.SIP_SIMPLE,
-                errorDetail = err
-            )
+            if (persist) {
+                voipMessageRepository?.recordOutgoing(
+                    accountId = accountId,
+                    remoteAddress = canonicalRemote,
+                    remoteDisplayName = label,
+                    body = cleanBody,
+                    status = VoipMessageStatus.FAILED,
+                    transport = VoipMessageTransport.SIP_SIMPLE,
+                    errorDetail = err
+                )
+            }
             VoipMessageSendResult.Failed(err)
         }
     }
+
+    /** Account of the live SIP call, used only to disambiguate quick-reply endpoints. */
+    fun activeSipAccountId(): String? =
+        (_sipActiveCall.value?.lineId as? CallLineId.Sip)?.accountId
 
     fun syncSipAccounts(accounts: List<SipAccount>) {
         if (accounts.none { it.enabled }) {

@@ -185,6 +185,27 @@ def analyze_apk(path: Path, abis: set) -> dict:
     return result
 
 
+def nova_errors(libs, abis):
+    """Check completeness separately from alignment of the files present."""
+    machines = {"arm64-v8a": 183, "x86_64": 62}
+    if not abis or not set(abis) <= machines.keys():
+        return ["Nova checks require explicit arm64-v8a or x86_64 ABI selection"]
+    errors = []
+    for abi in sorted(abis):
+        required = {"libgojni.so", "liblinphone.so", "libmediastreamer2.so", "libsrtp2.so"}
+        if abi == "arm64-v8a":
+            required.add("libmsamr.so")
+        entries = [item for item in libs if item["abi"] == abi]
+        for name in sorted(required):
+            count = sum(Path(item["name"]).name == name for item in entries)
+            if count != 1:
+                errors.append(f"{abi}/{name}: expected exactly one copy, found {count}")
+        for item in entries:
+            if item.get("elf", item).get("machine") != machines[abi]:
+                errors.append(f"{item['name']}: invalid ELF or wrong architecture for {abi}")
+    return errors
+
+
 def run_zipalign(apk: Path, zipalign: str) -> subprocess.CompletedProcess:
     return subprocess.run([zipalign, "-c", "-P", "16", "-v", "4", str(apk)],
                           capture_output=True, text=True, timeout=120)
@@ -198,6 +219,7 @@ def main(argv) -> int:
     ap.add_argument("--require-zipalign", action="store_true",
                     help="also require `zipalign -c -P 16 -v 4` to pass")
     ap.add_argument("--zipalign", default=None, help="path to zipalign (default: $ZIPALIGN or PATH)")
+    ap.add_argument("--require-nova-libs", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv[1:])
     abis = {a.strip() for a in args.abi.split(",") if a.strip()} if args.abi else set()
@@ -208,6 +230,8 @@ def main(argv) -> int:
         return 2
     try:
         result = analyze_apk(args.apk, abis)
+        if args.require_nova_libs:
+            result["errors"].extend(nova_errors(result["libs"], abis))
     except (OSError, zipfile.BadZipFile) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

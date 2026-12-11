@@ -97,7 +97,7 @@ def analyze(paths, abis):
             if in_scope:
                 lib_ok = bool(elf.get("elf_16k_ok")) and "error" not in elf
             result["libs"].append({
-                "name": display, "abi": abi,
+                "name": display, "abi": abi, "machine": elf.get("machine"),
                 "sha256": elf.get("sha256"), "graded": in_scope,
                 "lib_ok": lib_ok,
                 "elf_16k_ok": elf.get("elf_16k_ok"),
@@ -120,6 +120,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description="16 KiB pre-compilation gate for native inputs")
     ap.add_argument("paths", nargs="+", type=Path)
     ap.add_argument("--abi", default=None, help="comma-separated shipped 64-bit ABIs to grade")
+    ap.add_argument("--require-nova-libs", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv[1:])
     abis = {a.strip() for a in args.abi.split(",") if a.strip()} if args.abi else set()
@@ -128,6 +129,9 @@ def main(argv):
         return 2
     try:
         result = analyze(args.paths, abis)
+        if args.require_nova_libs:
+            result["errors"].extend(verify16k.nova_errors(result["libs"], abis))
+            result["all_ok"] = result["all_ok"] and not result["errors"]
     except (OSError, zipfile.BadZipFile) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, alpha ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, alpha ]
 
 jobs:
   build-and-test:
@@ -44,18 +44,43 @@ jobs:
 
       - name: Run unit, fuzz & localization tests
         id: unit
-        run: gradle testDebugUnitTest --no-daemon --console=plain
+        run: |
+          python3 -B -m unittest discover -s scripts
+          gradle testDebugUnitTest testSimLabUnitTest --no-daemon --console=plain
 
       - name: Upload Android unit test results
         if: always() && steps.unit.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: NovaDialer-unit-test-results
-          path: app/build/test-results/testDebugUnitTest/*.xml
+          path: app/build/test-results/test*UnitTest/*.xml
           if-no-files-found: warn
 
       - name: Build Debug & Release APKs
         run: gradle assembleDebug assembleRelease --no-daemon --console=plain
+
+      - name: Build and verify separate alpha APKs
+        if: github.ref == 'refs/heads/alpha'
+        run: |
+          set -eu
+          export ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
+          mkdir alpha
+          for abi in arm64-v8a x86_64; do
+            gradle :app:assembleSimLab -PsimLabAbi="$abi" --no-daemon --console=plain
+            out="alpha/NovaDialer-alpha-$abi.apk"
+            cp app/build/outputs/apk/simLab/app-simLab.apk "$out"
+            python3 scripts/verify-16k-apk.py --abi "$abi" --require-nova-libs --require-zipalign "$out"
+            "$(dirname "$ZIPALIGN")/apksigner" verify "$out"
+          done
+          (cd alpha && sha256sum *.apk > SHA256SUMS)
+
+      - name: Upload isolated test APKs
+        if: github.ref == 'refs/heads/alpha'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaDialer-alpha-${{ github.sha }}
+          path: alpha/
+          if-no-files-found: error
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
@@ -87,4 +112,4 @@ jobs:
         run: |
           export ZIPALIGN="$(find "${ANDROID_HOME}/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
           test -n "$ZIPALIGN"
-          python3 scripts/verify-16k-apk.py --abi arm64-v8a --require-zipalign release-apk/app-release.apk
+          python3 scripts/verify-16k-apk.py --abi arm64-v8a --require-nova-libs --require-zipalign release-apk/app-release.apk

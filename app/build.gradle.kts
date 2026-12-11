@@ -13,6 +13,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val labAbi = providers.gradleProperty("simLabAbi").orNull
+require(labAbi == null || (!enableAbiSplits && labAbi in setOf("arm64-v8a", "x86_64"))) {
+    "Choose arm64-v8a or x86_64 for simLabAbi and disable abiSplits"
+}
+
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
@@ -35,7 +40,7 @@ android {
 
         if (!enableAbiSplits) {
             ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                abiFilters += labAbi?.let { listOf(it) } ?: listOf("arm64-v8a", "armeabi-v7a")
             }
         }
     }
@@ -66,6 +71,14 @@ android {
     }
 
     buildTypes {
+        create("simLab") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".simlab"
+            versionNameSuffix = "-alpha"
+            matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "SMS_ROLE_EXPERIMENT", "true")
+            buildConfigField("boolean", "MMS_LAB_ENABLED", "true")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -112,12 +125,18 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
-            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+            excludes += "lib/x86/**"
+            if (labAbi != "x86_64") excludes += "lib/x86_64/**"
         }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+// Single-ABI builds are exclusive to the isolated alpha package.
+androidComponents.beforeVariants { variant ->
+    if (labAbi != null && variant.buildType != "simLab") variant.enable = false
 }
 
 if (enableAbiSplits) {
@@ -203,10 +222,9 @@ androidComponents.onVariants { variant ->
             }.distinct().filter { it == "arm64-v8a" || it == "x86_64" }
             val jniLibDirs = variant.sources.jniLibs!!.all.get().flatten().map { it.asFile }.filter { it.exists() }
             val command = mutableListOf("python3", checkerScript.absolutePath)
-            if (shipped64Abis.isNotEmpty()) {
-                command += "--abi"
-                command += shipped64Abis.joinToString(",")
-            }
+            // Universal APKs have no output filter. Use the default ARM ABI set.
+            command += listOf("--require-nova-libs", "--abi",
+                shipped64Abis.ifEmpty { listOf(labAbi ?: "arm64-v8a") }.joinToString(","))
             command += variant.runtimeConfiguration.files.map { it.absolutePath }
             command += jniLibDirs.map { it.absolutePath }
             commandLine(command)

@@ -64,6 +64,21 @@ class TestNativeInputChecker(TmpDirCase):
                 zf.writestr(entry, data)
         return p
 
+    def test_required_nova_members(self):
+        for abi, machine in [("arm64-v8a", 183), ("x86_64", 62)]:
+            names = ["gojni", "linphone", "mediastreamer2", "srtp2"]
+            if machine == 183:
+                names.append("msamr")
+            apk = self._aar("sim.apk", {f"lib/{abi}/lib{n}.so": elf64(machine) for n in names})
+            for report in [checker.analyze([apk], {abi}), verifyapk.analyze_apk(apk, {abi})]:
+                libs = report["libs"]
+                self.assertEqual(verifyapk.nova_errors(libs, {abi}), [])
+                missing = [l for l in libs if not l["name"].endswith("libgojni.so")]
+                self.assertIn("libgojni.so", verifyapk.nova_errors(missing, {abi})[0])
+                self.assertTrue(verifyapk.nova_errors(libs + libs, {abi}))
+                libs[0].get("elf", libs[0])["machine"] = 40
+                self.assertTrue(verifyapk.nova_errors(libs, {abi}))
+
     def test_aar_positive(self):
         aar = self._aar("good.aar", {"jni/arm64-v8a/libgojni.so": GOOD_ARM,
                                      "jni/armeabi-v7a/libgojni.so": GOOD_ARM})
