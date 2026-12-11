@@ -8,12 +8,12 @@ The simLab build adds experimental SMS and MMS components under a separate appli
 
 ## Reproduce
 
-Use the toolchain and pinned bridge build in the Android CI workflow. After building the bridge, run the following from the repository root.
+Use Gradle 8.9 and the pinned bridge build in the Android CI workflow. After building the bridge, run the following from the repository root.
 
 ```sh
 python3 -B -m unittest discover -s scripts
-./gradlew testDebugUnitTest testSimLabUnitTest
-./gradlew :app:assembleSimLab -PsimLabAbi=arm64-v8a
+gradle testDebugUnitTest testSimLabUnitTest
+gradle :app:assembleSimLab -PsimLabAbi=arm64-v8a
 ```
 
 For an x86-64 emulator, replace arm64-v8a with x86_64. Each build writes app/build/outputs/apk/simLab/app-simLab.apk. Copy the first output before building another architecture. Android CI verifies both APKs before uploading the pair with SHA256SUMS.
