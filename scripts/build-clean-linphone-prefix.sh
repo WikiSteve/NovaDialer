@@ -110,17 +110,38 @@ fi
 echo "  external/mbedtls/framework @ ${FW_PIN:0:12} extracted"
 
 export PATH="$(dirname "$(command -v cmake)"):$PATH"
+# Newer Clang versions added these diagnostics. Older NDKs reject the
+# unknown warning switches when a dependency builds with -Werror.
+clang_bins=("$NDK_DIR"/toolchains/llvm/prebuilt/*/bin/clang)
+if (( ${#clang_bins[@]} != 1 )) || [[ ! -x "${clang_bins[0]}" ]]; then
+  echo "error: expected one NDK clang executable" >&2
+  exit 1
+fi
+warning_flags() {
+  local language="$1" diagnostic
+  shift
+  for diagnostic in "$@"; do
+    if "${clang_bins[0]}" -x "$language" -Werror -fsyntax-only "-W$diagnostic" /dev/null >/dev/null 2>&1; then
+      printf ' -Wno-error=%s' "$diagnostic"
+    fi
+  done
+}
+default_c_flags="$(warning_flags c default-const-init-var-unsafe unterminated-string-initialization)"
+default_cxx_flags="$(warning_flags c++ default-const-init-var-unsafe)"
 TC=(-DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake"
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="android-$APP_MIN_SDK" -DANDROID_STL=c++_shared
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX"
     -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH
     -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=BOTH -DCMAKE_PREFIX_PATH="$PREFIX"
-    -DCMAKE_CXX_FLAGS=-Wno-error=default-const-init-var-unsafe)
+    -DCMAKE_CXX_FLAGS="${CMAKE_CXX_FLAGS:-$default_cxx_flags}")
 build() { # name extra-cmake-args...
   local n="$1"; shift; local logn="${n##*/}"
+  local flags="${CMAKE_C_FLAGS:-$default_c_flags}"
+  if [[ "$n" == mediastreamer2 ]]; then
+    flags+=" -I\"$WORK_DIR/src/mediastreamer2/src/android\""
+  fi
   echo "== build $n (jobs $JOBS)"
-  cmake -S "$WORK_DIR/src/$n" -B "$WORK_DIR/build-$n" "${TC[@]}" "$@" \
-    -DCMAKE_C_FLAGS="${CMAKE_C_FLAGS:--Wno-error=default-const-init-var-unsafe -Wno-error=unterminated-string-initialization}" \
+  cmake -S "$WORK_DIR/src/$n" -B "$WORK_DIR/build-$n" "${TC[@]}" -DCMAKE_C_FLAGS="$flags" "$@" \
     > "$WORK_DIR/logs/$logn-configure.log" 2>&1 || { echo "error: $n configure failed; see $WORK_DIR/logs/$logn-configure.log" >&2; tail -5 "$WORK_DIR/logs/$logn-configure.log" >&2; exit 1; }
   cmake --build "$WORK_DIR/build-$n" -j "$JOBS" > "$WORK_DIR/logs/$logn-build.log" 2>&1 || { echo "error: $n build failed; see $WORK_DIR/logs/$logn-build.log" >&2; grep -m3 'error:' "$WORK_DIR/logs/$logn-build.log" >&2; exit 1; }
   cmake --install "$WORK_DIR/build-$n" > "$WORK_DIR/logs/$logn-install.log" 2>&1 || { echo "error: $n install failed" >&2; exit 1; }
@@ -155,7 +176,7 @@ build mediastreamer2 -DENABLE_DOC=OFF -DENABLE_STRICT=OFF -DENABLE_TOOLS=OFF -DE
   -DENABLE_VIDEO=OFF -DENABLE_BV16=OFF -DENABLE_G729=OFF -DENABLE_GSM=OFF -DENABLE_OPUS=OFF \
   -DENABLE_SPEEX_CODEC=OFF -DENABLE_SPEEX_DSP=OFF -DENABLE_MKV=OFF -DENABLE_JPEG=OFF \
   -DENABLE_SOUND=ON -DENABLE_ANDROIDSND=ON -DENABLE_OPENSLES=ON -DENABLE_SRTP=ON -DENABLE_ZRTP=OFF \
-  -DBUILD_SHARED_LIBS=ON -DCMAKE_C_FLAGS="-Wno-error=default-const-init-var-unsafe -I$WORK_DIR/src/mediastreamer2/src/android"
+  -DBUILD_SHARED_LIBS=ON
 # Static AMR codecs: source lists parsed from upstream Makefile.am files,
 # honoring their directory-specific documented exclusions.
 echo "== build static AMR codecs (opencore-amrnb/-amrwb, vo-amrwbenc)"
