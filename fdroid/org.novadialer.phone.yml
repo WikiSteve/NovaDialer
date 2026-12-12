@@ -19,7 +19,7 @@ Builds:
   - versionName: 1.1.8
     versionCode: 11
     # Reviewed source snapshot. Refresh to the first upstream tag containing these changes before submission.
-    commit: aa76b01ebf5629c52a2f2c152f78e48c5aeb012c
+    commit: 7f48ca0e87806600b546d5b58811579730287e61
     subdir: app
     sudo:
       - apt-get update
