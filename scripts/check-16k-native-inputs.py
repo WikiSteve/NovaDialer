@@ -85,12 +85,13 @@ def collect(path: Path):
 
 
 def analyze(paths, abis, required_libs=()):
-    result = {"abis_requested": sorted(abis), "libs": [], "errors": []}
+    result = {"abis_requested": sorted(abis), "libs": [], "errors": [], "input_error": False}
     graded_abis_found = set()
     for path in paths:
         try:
             entries = list(collect(path))
         except (OSError, ValueError, zipfile.BadZipFile) as e:
+            result["input_error"] = True
             result["errors"].append(f"{path}: unreadable input: {e}")
             continue
         counts = Counter(display for display, abi, _ in entries
@@ -167,7 +168,7 @@ def main(argv):
             print(f"  ERROR: {e}")
         print(f"VERDICT: {'PASS_16K_INPUTS' if result['all_ok'] else 'FAIL_16K_INPUTS'} "
               f"failing={result['failing_libs']}")
-    if result["errors"] and not result["failing_libs"]:
+    if result["input_error"]:
         return 2
     return 0 if result["all_ok"] else 1
 

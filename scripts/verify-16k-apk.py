@@ -222,6 +222,7 @@ def analyze_apk(path: Path, abis: set, required_libs=()) -> dict:
         result["errors"].append(f"requested ABI(s) absent from APK: {missing}")
     if ungraded:
         result["errors"].append(f"unreadable or wrong-architecture ELF in ABI(s): {ungraded}")
+    result["no_graded_abi"] = not graded_abis or bool(missing)
     if not graded_abis:
         result["errors"].append("no graded 64-bit libraries found")
     if duplicates:
@@ -266,7 +267,11 @@ def main(argv) -> int:
         return 2
     zipalign_ok = None
     if args.require_zipalign:
-        proc = run_zipalign(args.apk, zipalign_bin)
+        try:
+            proc = run_zipalign(args.apk, zipalign_bin)
+        except OSError as e:
+            print(f"error: cannot run zipalign: {e}", file=sys.stderr)
+            return 2
         zipalign_ok = proc.returncode == 0
         result["zipalign_ok"] = zipalign_ok
         if not zipalign_ok:
@@ -293,7 +298,7 @@ def main(argv) -> int:
             print(f"  ERROR: {e}")
         print(f"VERDICT: {'PASS_16K' if result['verdict_ok'] else 'FAIL_16K'} "
               f"failing={result['failing_libs']}")
-    if result["errors"] and not result["failing_libs"] and result["all_ok"] is False:
+    if result["no_graded_abi"] and not result["failing_libs"]:
         return 2
     return 0 if result["verdict_ok"] else 1
 

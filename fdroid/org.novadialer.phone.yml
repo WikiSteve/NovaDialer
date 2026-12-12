@@ -22,16 +22,16 @@ Builds:
     subdir: app
     gradle:
       - yes
-    ndk: 26.3.11579264
+    ndk: 27.2.12479018
     srclibs:
       - go@go1.27.4
     prebuild:
-      - rm -rf src/main/jniLibs/*/libmsamr.so
+      - rm -f src/main/jniLibs/*/libmsamr.so
+      - echo fdroidWithoutAmr=true >> ../gradle.properties
       - export PATH="$$go$$/bin:$HOME/go/bin:$PATH"
       - export ANDROID_NDK_HOME="$$NDK$$"
       - go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
       - go install golang.org/x/mobile/cmd/gobind@v0.0.0-20261202152028-1141fba19917
-      - gomobile init
       - bash ../scripts/build-tailscale-bridge.sh
 
 AutoUpdateMode: Version

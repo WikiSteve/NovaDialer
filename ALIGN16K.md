@@ -22,7 +22,14 @@ The Gradle check runs automatically in each variant's `preBuild`. It scans
 the resolved runtime AARs and the variant's JNI directories before app
 compilation. The ABI filters, APK splits and checker all use `shippedAbis`.
 This project ships ARM64 and ARMv7. Only ARM64 is a 64-bit target.
-Both the Go bridge and the AMR plugin must be present for ARM64.
+Standard ARM64 builds require both the Go bridge and the AMR plugin.
+The draft F-Droid recipe removes the prebuilt AMR plugin and sets
+`fdroidWithoutAmr=true` in the build checkout. Only the pre-build AMR
+presence check is skipped. The Go bridge is still required, and every
+present 64-bit library is still graded. The standard release APK check
+always requires both libraries. Use NDK r27 or newer and install both
+pinned Go tools without running `gomobile init`, which installs
+`gobind@latest`.
 
 The final CI job checks the actual release APK downloaded from the build
 job. It catches omissions and substitutions that occur during packaging,

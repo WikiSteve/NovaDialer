@@ -5,6 +5,7 @@ Run from repo root:  python3 -m unittest discover -s scripts -p 'test_*.py' -v
 Stdlib only; synthetic ELF/AAR/APK fixtures built in temp dirs.
 """
 
+from unittest.mock import patch
 import hashlib
 import importlib.util
 import json
@@ -262,6 +263,32 @@ class TestGomobileVersionPin(TmpDirCase):
 
     def test_garbage_fails_closed(self):
         self.assertTrue(pinmod.check_gomobile_version(self.PIN, "gomobile: command not found"))
+
+
+class ExitCodeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.apk = Path(tmp.name) / "fixture.apk"
+        with zipfile.ZipFile(self.apk, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("lib/arm64-v8a/libgojni.so", elf64(EM_AARCH64))
+
+    def test_missing_required_member_is_policy_failure(self):
+        for tool in (checker, verifyapk):
+            with self.subTest(tool=tool.__name__):
+                self.assertEqual(tool.main(["prog", "--require-lib", "libmsamr.so", str(self.apk)]), 1)
+
+    def test_zipalign_rejection_is_policy_failure(self):
+        with patch.object(verifyapk, "run_zipalign") as run:
+            run.return_value.returncode = 1
+            self.assertEqual(verifyapk.main(["prog", "--require-zipalign", "--zipalign", "zipalign", str(self.apk)]), 1)
+
+    def test_missing_executable_is_io_error(self):
+        self.assertEqual(verifyapk.main(["prog", "--require-zipalign", "--zipalign",
+                                         str(self.apk.parent / "missing"), str(self.apk)]), 2)
+
+    def test_unreadable_input_is_io_error(self):
+        self.assertEqual(checker.main(["prog", str(self.apk), str(self.apk.parent / "missing.apk")]), 2)
 
 
 if __name__ == "__main__":

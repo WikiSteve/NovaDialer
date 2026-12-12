@@ -12,6 +12,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The F-Droid source-only recipe removes the vendored AMR plugin.
+val fdroidWithoutAmr = providers.gradleProperty("fdroidWithoutAmr").orNull == "true"
+
 // APK splits and the pre-build check must agree on the ABIs we ship.
 val shippedAbis = listOf("arm64-v8a", "armeabi-v7a")
 
@@ -191,6 +194,7 @@ androidComponents.onVariants { variant ->
         val checkerScript = rootProject.file("scripts/check-16k-native-inputs.py")
         val verifierScript = rootProject.file("scripts/verify-16k-apk.py")
         inputs.property("abis", shippedAbis)
+        inputs.property("fdroidWithoutAmr", fdroidWithoutAmr)
         inputs.files(variant.runtimeConfiguration)
         inputs.files(checkerScript, verifierScript)
         inputs.files(variant.sources.jniLibs!!.all)
@@ -200,7 +204,7 @@ androidComponents.onVariants { variant ->
             val command = mutableListOf("python3", checkerScript.absolutePath)
             val shipped64 = shippedAbis.filter { it == "arm64-v8a" || it == "x86_64" }
             command += listOf("--abi", shipped64.joinToString(","), "--require-lib", "libgojni.so")
-            if ("arm64-v8a" in shipped64) {
+            if (!fdroidWithoutAmr && "arm64-v8a" in shipped64) {
                 command += listOf("--require-lib", "arm64-v8a/libmsamr.so")
             }
             command += variant.runtimeConfiguration.files.map { it.absolutePath }
