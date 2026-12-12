@@ -31,6 +31,15 @@ always requires both libraries. Use NDK r27 or newer and install both
 pinned Go tools without running `gomobile init`, which installs
 `gobind@latest`.
 
+The F-Droid recipe pins a development snapshot because the published
+v1.1.8 tag predates these checks. For a pre-merge rehearsal use a checkout
+that contains that commit. Before submission, update the version and
+revision together to a release containing the changes. The recipe builds
+Linphone SDK from source and redirects only its Maven repository to the
+local build. The Go source library needs a bootstrap compiler from
+trixie-backports. Check the resulting compiler version before installing
+either mobile tool.
+
 The final CI job checks the actual release APK downloaded from the build
 job. It catches omissions and substitutions that occur during packaging,
 including changes after the early check. For a separate x86-64 build,
