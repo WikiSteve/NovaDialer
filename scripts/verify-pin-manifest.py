@@ -20,6 +20,7 @@ Exit: 0 proof ok, 1 proof failed, 2 usage / IO error.
 import hashlib
 import json
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -41,14 +42,31 @@ def verify_manifest(manifest_path: Path, tree: Path):
         return [f"manifest {manifest_path} has no files map"]
     errors = []
     actual = {}
-    for prefix in covered_prefixes(expected):
-        base = tree / prefix
-        if base.is_file():
-            actual[prefix] = hashlib.sha256(base.read_bytes()).hexdigest()
-        elif base.is_dir():
-            for p in sorted(base.rglob("*")):
-                if p.is_file():
-                    actual[str(p.relative_to(tree))] = hashlib.sha256(p.read_bytes()).hexdigest()
+    if tree.is_symlink():
+        return ["symlink at source tree root"]
+    for rel in expected:
+        path = Path(rel)
+        if not path.parts or path.is_absolute() or ".." in path.parts or str(path) != rel:
+            return [f"invalid path in manifest: {rel}"]
+
+    def visit(path):
+        rel = str(path.relative_to(tree))
+        mode = path.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            errors.append(f"symlink in pinned source: {rel}")
+        elif stat.S_ISREG(mode):
+            actual[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+        elif stat.S_ISDIR(mode):
+            for child in sorted(path.iterdir()):
+                visit(child)
+        else:
+            errors.append(f"unexpected file type: {rel}")
+
+    for prefix in sorted(covered_prefixes(expected)):
+        try:
+            visit(tree / prefix)
+        except FileNotFoundError:
+            errors.append(f"missing source under: {prefix}")
     for rel, sha in sorted(expected.items()):
         if rel not in actual:
             errors.append(f"missing: {rel}")

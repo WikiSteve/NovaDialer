@@ -34,10 +34,15 @@ jobs:
         # newest installed NDK is selected and the script fails closed if
         # it is older than r27.
         run: |
+          # Prove the pinned bind works without a previously initialized GOPATH.
+          export GOMODCACHE="$(go env GOMODCACHE)"
+          export GOPATH="$(mktemp -d)"
+          unset GOBIN
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261202152028-1141fba19917
           go install golang.org/x/mobile/cmd/gobind@v0.0.0-20261202152028-1141fba19917
           export PATH="$(go env GOPATH)/bin:$PATH"
           export ANDROID_NDK_HOME="$(ls -d ${ANDROID_HOME}/ndk/* | sort -V | tail -n 1)"
+          test ! -e "$GOPATH/pkg/gomobile"
           bash scripts/build-tailscale-bridge.sh
 
       - name: Setup Gradle

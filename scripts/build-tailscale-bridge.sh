@@ -29,6 +29,10 @@ if [ -z "${NDK_MAJOR}" ] || [ "${NDK_MAJOR}" -lt 27 ]; then
   echo "error: ANDROID_NDK_HOME must be NDK r27+ (found '${NDK_REVISION:-unknown}')" >&2
   exit 1
 fi
+# Android bind in x/mobile 1141fba19917 uses the installed Android NDK.
+# buildEnvInit sets gomobilepath for a nonempty GOPATH before os.Stat.
+# Do not run gomobile init here: it installs gobind@latest (init.go).
+# CI exercises this script with an empty GOPATH/pkg/gomobile cache.
 GOMOBILE_PIN="v0.0.0-20261202152028-1141fba19917"
 for tool in gomobile gobind; do
   tool_path="$(command -v "$tool")" || {

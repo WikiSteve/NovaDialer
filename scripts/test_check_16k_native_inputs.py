@@ -220,6 +220,31 @@ class TestPinManifest(TmpDirCase):
         manifest.write_text(json.dumps({"pin": "deadbeef", "files": files}))
         return tree, manifest
 
+    def test_symlinks_to_identical_bytes_fail(self):
+        tree, manifest = self._tree_and_manifest()
+        for rel in ("src/a.c", "CMakeLists.txt", "src", "."):
+            with self.subTest(rel=rel):
+                path = tree / rel
+                backup = self.root / "outside"
+                path.rename(backup)
+                try:
+                    path.symlink_to(backup)
+                    errors = pinmod.verify_manifest(manifest, tree)
+                    self.assertTrue(any("symlink" in e for e in errors), errors)
+                finally:
+                    path.unlink()
+                    backup.rename(path)
+
+    def test_extra_dangling_link_fails(self):
+        tree, manifest = self._tree_and_manifest()
+        (tree / "src" / "unused").symlink_to("missing")
+        self.assertTrue(pinmod.verify_manifest(manifest, tree))
+
+    def test_outside_manifest_path_fails(self):
+        tree, manifest = self._tree_and_manifest()
+        manifest.write_text(json.dumps({"files": {"../outside": "0" * 64}}))
+        self.assertTrue(any("invalid path" in e for e in pinmod.verify_manifest(manifest, tree)))
+
     def test_exact_tree_passes(self):
         tree, manifest = self._tree_and_manifest()
         self.assertEqual(pinmod.verify_manifest(manifest, tree), [])
