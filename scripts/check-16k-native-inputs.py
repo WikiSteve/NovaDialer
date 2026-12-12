@@ -101,12 +101,16 @@ def analyze(paths, abis, required_libs=()):
                 result["errors"].append(f"duplicate native input: {display}")
         for display, abi, data in entries:
             elf = elf_sha_and_grade(data)
+            # A damaged header cannot establish that a loose input is excluded.
+            unscoped_error = abi is None and "error" in elf
+            if unscoped_error:
+                result["errors"].append(f"{display}: invalid unscoped ELF: {elf['error']}")
             abi = abi or MACHINE_ABI.get(elf.get("machine") or -1)
             machine_ok = MACHINE_ABI.get(elf.get("machine") or -1) == abi
             in_scope = abi in GRADED_64 and (not abis or abi in abis)
             if in_scope and elf.get("graded_16k") and machine_ok:
                 graded_abis_found.add(abi)
-            lib_ok = True
+            lib_ok = not unscoped_error
             if in_scope:
                 lib_ok = (bool(elf.get("graded_16k")) and machine_ok
                           and bool(elf.get("elf_16k_ok")) and "error" not in elf)
@@ -132,7 +136,7 @@ def analyze(paths, abis, required_libs=()):
     result["missing_required_libs"] = missing_required
     if missing_required:
         result["errors"].append(f"required libraries absent from inputs: {missing_required}")
-    result["failing_libs"] = [l["name"] for l in result["libs"] if l["graded"] and not l["lib_ok"]]
+    result["failing_libs"] = [l["name"] for l in result["libs"] if not l["lib_ok"]]
     result["all_ok"] = not result["errors"] and not result["failing_libs"]
     return result
 

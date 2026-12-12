@@ -147,6 +147,28 @@ class TestNativeInputChecker(TmpDirCase):
         (root / "arm64-v8a/libmsamr.so").write_bytes(GOOD_ARM)
         self.assertTrue(checker.analyze([aar, root], abis, required)["all_ok"])
 
+    def test_unscoped_parse_error_fails_even_with_valid_arm64(self):
+        good = self.root / "libgood.so"
+        good.write_bytes(GOOD_ARM)
+        bad = self.root / "libbad.so"
+        for data in (b"not an ELF", GOOD_ARM[:16], GOOD_X86[:64]):
+            bad.write_bytes(data)
+            for paths in ([self.root], [good, bad]):
+                for abis in (set(), {"arm64-v8a"}):
+                    with self.subTest(size=len(data), paths=paths, abis=abis):
+                        result = checker.analyze(paths, abis)
+                        self.assertFalse(result["all_ok"])
+                        self.assertIn(str(bad), result["failing_libs"])
+        self.assertEqual(checker.main(["prog", str(self.root)]), 1)
+
+    def test_explicitly_excluded_abi_stays_out_of_scope(self):
+        (self.root / "libgood.so").write_bytes(GOOD_ARM)
+        excluded = self.root / "x86_64"
+        excluded.mkdir()
+        (excluded / "libbad.so").write_bytes(b"not an ELF")
+        self.assertTrue(checker.analyze([self.root], {"arm64-v8a"})["all_ok"])
+        self.assertFalse(checker.analyze([self.root], set())["all_ok"])
+
     def test_invalid_native_entry_cannot_hide_next_to_a_good_library(self):
         for data in (GOOD_X86, b"not an ELF", GOOD_ARM[:64], GOOD_ARM[:-1]):
             with self.subTest(size=len(data)):
