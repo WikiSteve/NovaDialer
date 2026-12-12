@@ -34,7 +34,8 @@ def elf64(machine, segments):
     for i, (p_type, flags, off, vaddr, filesz, memsz, align) in enumerate(segments):
         struct.pack_into("<IIQQQQQQ", buf, e_phoff + i * 56,
                          p_type, flags, off, vaddr, vaddr, filesz, memsz, align)
-    return bytes(buf)
+    end = max((off + size for typ, _, off, _, size, _, _ in segments if typ == PT_LOAD), default=0)
+    return bytes(buf).ljust(end, b"\0")
 
 
 def elf32(machine, segments):
@@ -57,6 +58,20 @@ def grade(data):
 
 
 class TestPtLoad(unittest.TestCase):
+    def test_partial_program_header_table_is_not_a_pass(self):
+        data = bytearray(elf64(EM_AARCH64, [(PT_LOAD, PF_R, 0, 0, 120, 120, 16384)]))
+        struct.pack_into("<H", data, 56, 2)  # second header missing
+        self.assertIn("error", grade(data))
+        struct.pack_into("<H", data, 54, 0)
+        self.assertIn("error", grade(data))
+        self.assertIn("error", grade(elf32(EM_ARM, [(PT_LOAD, 0, 0, 0, 0, PF_R, 4096)])[:52]))
+
+    def test_alignment_must_be_power_of_two_and_fully_congruent(self):
+        for align, vaddr in ((24576, 0), (65536, 16384)):
+            with self.subTest(align=align):
+                data = elf64(EM_AARCH64, [(PT_LOAD, PF_R, 0, vaddr, 0x1000, 0x1000, align)])
+                self.assertFalse(grade(data)["elf_16k_ok"])
+
     def test_4k_align_fails(self):
         r = grade(elf64(EM_AARCH64, [(PT_LOAD, PF_R, 0, 0, 0x1000, 0x1000, 4096)]))
         self.assertTrue(r["graded_16k"])

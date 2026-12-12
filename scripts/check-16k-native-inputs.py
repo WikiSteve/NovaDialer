@@ -29,6 +29,7 @@ import importlib.util
 import json
 import sys
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,8 +37,8 @@ spec = importlib.util.spec_from_file_location("verify16k", HERE / "verify-16k-ap
 verify16k = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify16k)
 
-MACHINE_ABI = {183: "arm64-v8a", 62: "x86_64", 40: "armeabi-v7a"}
-GRADED_64 = {"arm64-v8a", "x86_64"}
+MACHINE_ABI = {**verify16k.MACHINE_ABI, 40: "armeabi-v7a"}
+GRADED_64 = verify16k.GRADED_ABIS
 
 
 def elf_sha_and_grade(data: bytes, want_head: int = 262144):
@@ -68,36 +69,48 @@ def collect(path: Path):
     elif path.is_file() and path.suffix in (".aar", ".apk", ".zip"):
         with zipfile.ZipFile(path) as zf:
             for info in zf.infolist():
-                if info.filename.endswith(".so"):
-                    yield (f"{path}!{info.filename}", abi_from_zip_entry(info.filename),
-                           zf.read(info.filename))
+                abi = abi_from_zip_entry(info.filename)
+                if not abi or not info.filename.endswith(".so"):
+                    continue
+                # AARs package jni/<abi>/*.so. An asset is not a native input.
+                if path.suffix == ".aar" and not info.filename.startswith("jni/"):
+                    continue
+                if path.suffix == ".apk" and not info.filename.startswith("lib/"):
+                    continue
+                yield f"{path}!{info.filename}", abi, zf.read(info)
     elif path.is_file():
         return  # jars/classes etc: not native inputs, ignored by design
     else:
         raise FileNotFoundError(f"input path does not exist: {path}")
 
 
-def analyze(paths, abis):
+def analyze(paths, abis, required_libs=()):
     result = {"abis_requested": sorted(abis), "libs": [], "errors": []}
     graded_abis_found = set()
     for path in paths:
         try:
             entries = list(collect(path))
-        except (OSError, zipfile.BadZipFile) as e:
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
             result["errors"].append(f"{path}: unreadable input: {e}")
             continue
+        counts = Counter(display for display, abi, _ in entries
+                         if abi in GRADED_64 and (not abis or abi in abis))
+        for display, count in counts.items():
+            if count > 1:
+                result["errors"].append(f"duplicate native input: {display}")
         for display, abi, data in entries:
             elf = elf_sha_and_grade(data)
             abi = abi or MACHINE_ABI.get(elf.get("machine") or -1)
-            graded = abi in GRADED_64 and bool(elf.get("graded_16k"))
-            in_scope = graded and (not abis or abi in abis)
-            if in_scope:
+            machine_ok = MACHINE_ABI.get(elf.get("machine") or -1) == abi
+            in_scope = abi in GRADED_64 and (not abis or abi in abis)
+            if in_scope and elf.get("graded_16k") and machine_ok:
                 graded_abis_found.add(abi)
             lib_ok = True
             if in_scope:
-                lib_ok = bool(elf.get("elf_16k_ok")) and "error" not in elf
+                lib_ok = (bool(elf.get("graded_16k")) and machine_ok
+                          and bool(elf.get("elf_16k_ok")) and "error" not in elf)
             result["libs"].append({
-                "name": display, "abi": abi,
+                "name": display, "abi": abi, "machine": elf.get("machine"),
                 "sha256": elf.get("sha256"), "graded": in_scope,
                 "lib_ok": lib_ok,
                 "elf_16k_ok": elf.get("elf_16k_ok"),
@@ -111,6 +124,13 @@ def analyze(paths, abis):
             result["errors"].append(f"no graded 64-bit library found for requested ABI(s): {missing}")
     elif not graded_abis_found:
         result["errors"].append("no graded 64-bit libraries found in inputs (refusing vacuous pass)")
+    present = {"lib/{}/{}".format(lib["abi"], Path(lib["name"]).name)
+               for lib in result["libs"] if lib["graded"] and lib["lib_ok"]}
+    missing_required = sorted(verify16k.required_paths(abis or graded_abis_found, required_libs) - present)
+    result["required_libs"] = sorted(set(required_libs))
+    result["missing_required_libs"] = missing_required
+    if missing_required:
+        result["errors"].append(f"required libraries absent from inputs: {missing_required}")
     result["failing_libs"] = [l["name"] for l in result["libs"] if l["graded"] and not l["lib_ok"]]
     result["all_ok"] = not result["errors"] and not result["failing_libs"]
     return result
@@ -120,15 +140,18 @@ def main(argv):
     ap = argparse.ArgumentParser(description="16 KiB pre-compilation gate for native inputs")
     ap.add_argument("paths", nargs="+", type=Path)
     ap.add_argument("--abi", default=None, help="comma-separated shipped 64-bit ABIs to grade")
+    ap.add_argument("--require-lib", action="append", default=None, metavar="NAME",
+                    help="require NAME for all selected ABIs or ABI/NAME for one (repeatable)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv[1:])
     abis = {a.strip() for a in args.abi.split(",") if a.strip()} if args.abi else set()
-    if abis - GRADED_64:
+    required_libs = tuple(args.require_lib or ())
+    if args.abi is not None and (not abis or abis - GRADED_64):
         print(f"error: --abi only accepts 64-bit ABIs {sorted(GRADED_64)}, got {sorted(abis - GRADED_64)}", file=sys.stderr)
         return 2
     try:
-        result = analyze(args.paths, abis)
-    except (OSError, zipfile.BadZipFile) as e:
+        result = analyze(args.paths, abis, required_libs)
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     if args.json:

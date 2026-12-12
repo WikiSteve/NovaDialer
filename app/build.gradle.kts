@@ -1,4 +1,3 @@
-import com.android.build.api.variant.ApplicationVariant
 import com.android.build.api.variant.FilterConfiguration
 import java.io.FileInputStream
 import java.util.Properties
@@ -12,6 +11,9 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+// APK splits and the pre-build check must agree on the ABIs we ship.
+val shippedAbis = listOf("arm64-v8a", "armeabi-v7a")
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -35,7 +37,7 @@ android {
 
         if (!enableAbiSplits) {
             ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                abiFilters += shippedAbis
             }
         }
     }
@@ -45,7 +47,7 @@ android {
             abi {
                 isEnable = true
                 reset()
-                include("arm64-v8a", "armeabi-v7a")
+                include(*shippedAbis.toTypedArray())
                 isUniversalApk = true
             }
         }
@@ -181,7 +183,6 @@ dependencies {
 // required job in .github/workflows/android-ci.yml.
 // ---------------------------------------------------------------------------
 androidComponents.onVariants { variant ->
-    val appVariant = variant as? ApplicationVariant ?: return@onVariants
     val variantLabel = variant.name.replaceFirstChar { it.uppercase() }
     val verifyTask = tasks.register<Exec>("verify${variantLabel}16kNativeInputs") {
         description = "Fail before compilation if any resolved prebuilt native " +
@@ -189,23 +190,18 @@ androidComponents.onVariants { variant ->
         group = "verification"
         val checkerScript = rootProject.file("scripts/check-16k-native-inputs.py")
         val verifierScript = rootProject.file("scripts/verify-16k-apk.py")
-        // Inputs are snapshot-hashed, so a changed dependency, script, or
-        // jniLibs source re-runs the gate; an unchanged passing set may be
-        // reported UP-TO-DATE (the bytes are provably the same).
+        inputs.property("abis", shippedAbis)
         inputs.files(variant.runtimeConfiguration)
         inputs.files(checkerScript, verifierScript)
         inputs.files(variant.sources.jniLibs!!.all)
         doFirst {
-            val shipped64Abis = appVariant.outputs.flatMap { output ->
-                output.filters
-                    .filter { it.filterType == FilterConfiguration.FilterType.ABI }
-                    .map { it.identifier }
-            }.distinct().filter { it == "arm64-v8a" || it == "x86_64" }
-            val jniLibDirs = variant.sources.jniLibs!!.all.get().flatten().map { it.asFile }.filter { it.exists() }
+            val jniLibDirs = variant.sources.jniLibs!!.all.get().flatten()
+                .map { it.asFile }.filter { it.exists() }
             val command = mutableListOf("python3", checkerScript.absolutePath)
-            if (shipped64Abis.isNotEmpty()) {
-                command += "--abi"
-                command += shipped64Abis.joinToString(",")
+            val shipped64 = shippedAbis.filter { it == "arm64-v8a" || it == "x86_64" }
+            command += listOf("--abi", shipped64.joinToString(","), "--require-lib", "libgojni.so")
+            if ("arm64-v8a" in shipped64) {
+                command += listOf("--require-lib", "arm64-v8a/libmsamr.so")
             }
             command += variant.runtimeConfiguration.files.map { it.absolutePath }
             command += jniLibDirs.map { it.absolutePath }

@@ -10,18 +10,20 @@ Checks, per ABI:
     entries, used with legacy packaging, are reported as not zip-graded).
   * Optionally the official zipalign check (--require-zipalign):
     `zipalign -c -P 16 -v 4 <apk>` must pass.
+  * Optionally required libraries (--require-lib, repeatable, basename):
+    accept NAME for every selected ABI or ABI/NAME for one ABI.
+    Duplicate ZIP entries for a graded lib name always fail closed.
 
 ELF32 libraries are reported but not graded (16 KiB applies to 64-bit ABIs).
 
-Usage: verify-16k-apk.py [--abi arm64-v8a,x86_64] [--require-zipalign] [--json] APK
+Usage: verify-16k-apk.py [--abi arm64-v8a,x86_64] [--require-lib NAME]... [--require-zipalign] [--json] APK
 Exit: 0 pass, 1 gate failure, 2 usage / I/O / no graded libraries for an ABI.
 
-Adapted from the offline audit verifier used for NOVA-ALIGN-SOURCE-01
-(align16k_verify.py, SHA-256 06e1a853d8416a03ccf16ad60d30b1c8d8b6b504af62b0ba22cb296caf75df6e),
-extended with the RELRO-tail check from the AMR independent grade.
 """
 
 import argparse
+from collections import Counter
+import re
 import hashlib
 import json
 import shutil
@@ -36,6 +38,24 @@ PT_LOAD = 1
 PT_GNU_RELRO = 0x6474E552
 PF_W = 0x2
 MACHINE_64 = {183: "AArch64", 62: "x86-64"}
+MACHINE_ABI = {183: "arm64-v8a", 62: "x86_64"}
+
+
+GRADED_ABIS = set(MACHINE_ABI.values())
+
+
+def required_paths(abis, required):
+    """Turn each library requirement into exact ZIP paths shared by both gates."""
+    paths = set()
+    for item in required:
+        qualifier, slash, name = item.rpartition("/")
+        if not re.fullmatch(r"lib[A-Za-z0-9_.+-]+\.so", name):
+            raise ValueError(f"invalid required library: {item!r}")
+        if slash and (qualifier not in GRADED_ABIS or qualifier not in abis):
+            raise ValueError(f"required ABI is outside the check: {item!r}")
+        for abi in ({qualifier} if slash else abis):
+            paths.add(f"lib/{abi}/{name}")
+    return paths
 
 
 def parse_elf(head: bytes, sha: str, total_size: int) -> dict:
@@ -56,6 +76,12 @@ def parse_elf(head: bytes, sha: str, total_size: int) -> dict:
         e_phentsize, e_phnum = struct.unpack_from("<HH", head, 42)
         out["machine"] = e_machine
         out["graded_16k"] = False
+        if e_phnum and e_phentsize != 32:
+            out["error"] = "invalid_phentsize"
+            return out
+        if e_phnum and (e_phoff < 52 or e_phoff + e_phentsize * e_phnum > min(len(head), total_size)):
+            out["error"] = "program_headers_truncated"
+            return out
         out["pt_load"] = []
         for i in range(e_phnum):
             p_type, p_offset, _pv, _pp, p_filesz, p_memsz, p_flags, p_align = struct.unpack_from(
@@ -77,21 +103,29 @@ def parse_elf(head: bytes, sha: str, total_size: int) -> dict:
     out["machine"] = e_machine
     out["machine_name"] = MACHINE_64.get(e_machine, str(e_machine))
     out["graded_16k"] = e_machine in MACHINE_64
-    if e_phoff + e_phentsize * e_phnum > len(head):
-        if e_phoff >= len(head):
-            out["error"] = "program_headers_outside_head"
-            return out
-        e_phnum = (len(head) - e_phoff) // e_phentsize if e_phentsize else 0
+    if e_phnum and e_phentsize != 56:
+        out["error"] = "invalid_phentsize"
+        return out
+    if e_phnum and (e_phoff < 64 or e_phoff + e_phentsize * e_phnum > min(len(head), total_size)):
+        out["error"] = "program_headers_truncated"
+        return out
+    if struct.unpack_from("<H", head, 16)[0] != 3:  # ET_DYN
+        out["error"] = "not_shared_object"
+        return out
     loads, relro_ends = [], []
     for i in range(e_phnum):
         p_type, p_flags, p_offset, p_vaddr, _paddr, p_filesz, p_memsz, p_align = struct.unpack_from(
             "<IIQQQQQQ", head, e_phoff + i * e_phentsize)
         if p_type == PT_LOAD:
+            if p_filesz > p_memsz or p_offset + p_filesz > total_size:
+                out["error"] = f"invalid_load_extent_{i}"
+                return out
             loads.append({
                 "index": i, "flags": p_flags, "p_offset": p_offset, "p_vaddr": p_vaddr,
                 "p_filesz": p_filesz, "p_memsz": p_memsz, "p_align": p_align,
-                "align_ok_16k": p_align >= PAGE16,
+                "align_ok_16k": p_align >= PAGE16 and p_align & (p_align - 1) == 0,
                 "congruent_16k": (p_vaddr - p_offset) % PAGE16 == 0,
+                "congruent_full": p_align > 0 and (p_vaddr - p_offset) % p_align == 0,
             })
         elif p_type == PT_GNU_RELRO:
             relro_ends.append(p_vaddr + p_memsz)
@@ -111,7 +145,7 @@ def parse_elf(head: bytes, sha: str, total_size: int) -> dict:
     out["relro_ends"] = relro_ends
     out["relro_16k_tail_ok"] = relro_ok
     out["elf_16k_ok"] = bool(loads) and relro_ok and all(
-        s["align_ok_16k"] and s["congruent_16k"] for s in loads)
+        s["align_ok_16k"] and s["congruent_16k"] and s["congruent_full"] for s in loads)
     out["max_pt_load_align"] = max((s["p_align"] for s in loads), default=0)
     return out
 
@@ -125,7 +159,7 @@ def zip_data_offset(raw, header_offset: int) -> int:
     return header_offset + 30 + nlen + elen
 
 
-def analyze_apk(path: Path, abis: set) -> dict:
+def analyze_apk(path: Path, abis: set, required_libs=()) -> dict:
     result = {"apk": str(path), "apk_sha256": None, "abis_requested": sorted(abis), "libs": []}
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -160,8 +194,10 @@ def analyze_apk(path: Path, abis: set) -> dict:
             stored = info.compress_type == zipfile.ZIP_STORED
             data_off = zip_data_offset(raw, info.header_offset)
             zip16k = (data_off % PAGE16 == 0) if (stored and data_off >= 0) else None
-            graded = bool(elf.get("graded_16k"))
-            lib_ok = (bool(elf.get("elf_16k_ok")) if graded else True) and (zip16k is not False)
+            graded = (bool(elf.get("graded_16k"))
+                      and MACHINE_ABI.get(elf.get("machine")) == abi)
+            lib_ok = abi not in GRADED_ABIS or (graded and bool(elf.get("elf_16k_ok")))
+            lib_ok = lib_ok and (not stored or zip16k is True)
             result["libs"].append({
                 "name": info.filename, "abi": abi,
                 "compress_type": "stored" if stored else "deflated",
@@ -174,14 +210,25 @@ def analyze_apk(path: Path, abis: set) -> dict:
                        if l["abi"] in ("arm64-v8a", "x86_64") and not l["graded_16k"]})
     graded_abis = {l["abi"] for l in result["libs"] if l["graded_16k"]}
     result["failing_libs"] = [l["name"] for l in result["libs"] if not l["lib_ok"]]
-    result["all_ok"] = bool(result["libs"]) and not result["failing_libs"] and not missing
+    counts = Counter(lib["name"] for lib in result["libs"])
+    duplicates = sorted(name for name, count in counts.items() if count > 1)
+    valid = {lib["name"] for lib in result["libs"] if lib["graded_16k"]}
+    missing_required = sorted(required_paths(abis or graded_abis, required_libs) - valid)
+    result["duplicate_libs"] = duplicates
+    result["required_libs"] = sorted(set(required_libs))
+    result["missing_required_libs"] = missing_required
     result["errors"] = []
     if missing:
         result["errors"].append(f"requested ABI(s) absent from APK: {missing}")
     if ungraded:
-        result["errors"].append(f"no graded 64-bit ELF in ABI(s): {ungraded}")
-    if not abis and not graded_abis:
+        result["errors"].append(f"unreadable or wrong-architecture ELF in ABI(s): {ungraded}")
+    if not graded_abis:
         result["errors"].append("no graded 64-bit libraries found")
+    if duplicates:
+        result["errors"].append(f"duplicate ZIP entries in graded scope: {duplicates}")
+    if missing_required:
+        result["errors"].append(f"required libraries absent: {missing_required}")
+    result["all_ok"] = not result["errors"] and not result["failing_libs"]
     return result
 
 
@@ -195,20 +242,26 @@ def main(argv) -> int:
     ap.add_argument("apk", type=Path)
     ap.add_argument("--abi", default=None,
                     help="comma-separated ABI filter, e.g. arm64-v8a,x86_64 (default: all present)")
+    ap.add_argument("--require-lib", action="append", default=None, metavar="NAME",
+                    help="require NAME for all selected ABIs or ABI/NAME for one (repeatable)")
     ap.add_argument("--require-zipalign", action="store_true",
                     help="also require `zipalign -c -P 16 -v 4` to pass")
     ap.add_argument("--zipalign", default=None, help="path to zipalign (default: $ZIPALIGN or PATH)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv[1:])
     abis = {a.strip() for a in args.abi.split(",") if a.strip()} if args.abi else set()
+    required_libs = tuple(args.require_lib or ())
+    if args.abi is not None and (not abis or abis - GRADED_ABIS):
+        print(f"error: select 64-bit ABIs from {sorted(GRADED_ABIS)}", file=sys.stderr)
+        return 2
     zipalign_bin = args.zipalign or __import__("os").environ.get("ZIPALIGN") or shutil.which("zipalign")
     if args.require_zipalign and not zipalign_bin:
         print("error: --require-zipalign given but no zipalign binary found "
               "(set --zipalign or $ZIPALIGN)", file=sys.stderr)
         return 2
     try:
-        result = analyze_apk(args.apk, abis)
-    except (OSError, zipfile.BadZipFile) as e:
+        result = analyze_apk(args.apk, abis, required_libs)
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     zipalign_ok = None
@@ -230,10 +283,10 @@ def main(argv) -> int:
                   f"max_pt_align={elf.get('max_pt_load_align')} sha={elf.get('sha256', '')[:16]} "
                   f"{'OK' if l['lib_ok'] else 'FAIL'}")
             for s in elf.get("pt_load", []):
-                if s.get("align_ok_16k") is False or s.get("congruent_16k") is False:
+                if s.get("align_ok_16k") is False or s.get("congruent_full") is False:
                     print(f"    PT_LOAD#{s['index']} flags={s['flags']} p_align={s['p_align']} "
                           f"p_offset=0x{s['p_offset']:x} p_vaddr=0x{s['p_vaddr']:x} "
-                          f"congruent16k={s.get('congruent_16k')}")
+                          f"congruent16k={s.get('congruent_16k')} congruent={s.get('congruent_full')}")
         if zipalign_ok is not None:
             print(f"  zipalign -c -P 16 -v 4: {'OK' if zipalign_ok else 'FAIL'}")
         for e in result["errors"]:

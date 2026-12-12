@@ -11,6 +11,7 @@ import json
 import struct
 import tempfile
 import unittest
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def elf64(machine, align=16384, vaddr=0, offset=0, memsz=0x4000):
     buf[4], buf[5], buf[6] = 2, 1, 1
     struct.pack_into("<HHIQQQIHHHHHH", buf, 16, 3, machine, 1, 0, 64, 0, 0, 64, 56, 1, 0, 0, 0)
     struct.pack_into("<IIQQQQQQ", buf, 64, PT_LOAD, PF_R, offset, vaddr, vaddr, memsz, memsz, align)
-    return bytes(buf)
+    return bytes(buf).ljust(offset + memsz, b"\0")
 
 
 GOOD_ARM = elf64(EM_AARCH64)
@@ -113,6 +114,62 @@ class TestNativeInputChecker(TmpDirCase):
         r = checker.analyze([p], {"arm64-v8a"})
         self.assertFalse(r["all_ok"])
         self.assertTrue(r["errors"])
+
+
+    def test_both_gates_require_the_two_native_dependencies(self):
+        abi = "arm64-v8a"
+        required = ("libgojni.so", "libmsamr.so")
+        for missing in (None, *required):
+            with self.subTest(missing=missing):
+                libs = {f"lib/{abi}/{name}": GOOD_ARM for name in (*required, "libother.so")
+                        if name != missing}
+                # An x86 copy cannot stand in for a missing ARM library.
+                libs["lib/x86_64/libgojni.so"] = GOOD_X86
+                apk = self._aar("app.apk", libs)
+                for result in (checker.analyze([apk], {abi}, required),
+                               verifyapk.analyze_apk(apk, {abi}, required)):
+                    self.assertEqual(result["all_ok"], missing is None)
+                    self.assertEqual(result["missing_required_libs"],
+                                     [f"lib/{abi}/{missing}"] if missing else [])
+
+    def test_aar_and_jnilibs_combined_per_abi(self):
+        required = ("libgojni.so", "arm64-v8a/libmsamr.so")
+        abis = {"arm64-v8a", "x86_64"}
+        aar = self._aar("bridge.aar", {"jni/arm64-v8a/libgojni.so": GOOD_ARM,
+                                       "jni/x86_64/libgojni.so": GOOD_X86,
+                                       "assets/arm64-v8a/libmsamr.so": GOOD_ARM})
+        self.assertFalse(checker.analyze([aar], abis, required)["all_ok"])
+        root = self.root / "jniLibs"
+        (root / "arm64-v8a").mkdir(parents=True)
+        (root / "arm64-v8a/libmsamr.so").write_bytes(GOOD_ARM)
+        self.assertTrue(checker.analyze([aar, root], abis, required)["all_ok"])
+
+    def test_invalid_native_entry_cannot_hide_next_to_a_good_library(self):
+        for data in (GOOD_X86, b"not an ELF", GOOD_ARM[:64], GOOD_ARM[:-1]):
+            with self.subTest(size=len(data)):
+                apk = self._aar("app.apk", {"lib/arm64-v8a/libother.so": GOOD_ARM,
+                                            "lib/arm64-v8a/libgojni.so": data})
+                for result in (checker.analyze([apk], {"arm64-v8a"}),
+                               verifyapk.analyze_apk(apk, {"arm64-v8a"})):
+                    self.assertFalse(result["all_ok"])
+
+    def test_duplicate_native_entries_are_ambiguous(self):
+        for filename, root in (("app.apk", "lib"), ("bridge.aar", "jni")):
+            entry = f"{root}/arm64-v8a/libgojni.so"
+            archive = self._aar(filename, {entry: GOOD_ARM})
+            with warnings.catch_warnings(), zipfile.ZipFile(archive, "a") as z:
+                warnings.simplefilter("ignore", UserWarning)
+                z.writestr(entry, GOOD_ARM)
+            self.assertFalse(checker.analyze([archive], {"arm64-v8a"})["all_ok"])
+            if root == "lib":
+                r = verifyapk.analyze_apk(archive, {"arm64-v8a"})
+                self.assertFalse(r["all_ok"])
+                self.assertEqual(r["duplicate_libs"], [entry])
+
+    def test_invalid_library_requirement_is_rejected(self):
+        for spec in ("lib/foo.so", "subdir/libx.so", "../libx.so", "libx", "x86_64/libx.so"):
+            with self.subTest(spec=spec), self.assertRaises(ValueError):
+                verifyapk.required_paths({"arm64-v8a"}, [spec])
 
 
 class TestZipAlignedApkWith4kElf(TmpDirCase):
