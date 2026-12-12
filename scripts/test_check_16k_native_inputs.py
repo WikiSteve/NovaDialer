@@ -7,6 +7,8 @@ Stdlib only; synthetic ELF/AAR/APK fixtures built in temp dirs.
 
 from unittest.mock import patch
 import hashlib
+import io
+import subprocess
 import importlib.util
 import json
 import struct
@@ -307,6 +309,14 @@ class ExitCodeTests(unittest.TestCase):
         with patch.object(verifyapk, "run_zipalign") as run:
             run.return_value.returncode = 1
             self.assertEqual(verifyapk.main(["prog", "--require-zipalign", "--zipalign", "zipalign", str(self.apk)]), 1)
+
+    def test_zipalign_timeout_is_io_error(self):
+        with patch.object(verifyapk.subprocess, "run", side_effect=subprocess.TimeoutExpired("zipalign", 120)), \
+                patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            code = verifyapk.main(["prog", "--require-zipalign", "--zipalign", "zipalign", str(self.apk)])
+        self.assertEqual(code, 2)
+        self.assertIn("timed out", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
 
     def test_missing_executable_is_io_error(self):
         self.assertEqual(verifyapk.main(["prog", "--require-zipalign", "--zipalign",

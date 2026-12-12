@@ -269,6 +269,9 @@ def main(argv) -> int:
     if args.require_zipalign:
         try:
             proc = run_zipalign(args.apk, zipalign_bin)
+        except subprocess.TimeoutExpired as e:
+            print(f"error: zipalign timed out after {e.timeout} seconds", file=sys.stderr)
+            return 2
         except OSError as e:
             print(f"error: cannot run zipalign: {e}", file=sys.stderr)
             return 2
