@@ -147,6 +147,32 @@ class TestNativeInputChecker(TmpDirCase):
         (root / "arm64-v8a/libmsamr.so").write_bytes(GOOD_ARM)
         self.assertTrue(checker.analyze([aar, root], abis, required)["all_ok"])
 
+    def test_unsupported_loose_machine_cannot_hide_next_to_arm64(self):
+        good = self.root / "libgood.so"
+        good.write_bytes(GOOD_ARM)
+        bad = self.root / "libunknown.so"
+        for machine in (243, 0, 40):  # RISC-V, EM_NONE, 32-bit ARM in an ELF64 header
+            bad.write_bytes(elf64(machine))
+            for paths in ([self.root], [good, bad]):
+                for abis in (set(), {"arm64-v8a"}):
+                    with self.subTest(machine=machine, paths=paths, abis=abis):
+                        result = checker.analyze(paths, abis)
+                        self.assertFalse(result["all_ok"])
+                        self.assertEqual(result["failing_libs"], [str(bad)])
+                        self.assertIn(f"unsupported ELF64 machine {machine}", result["errors"][0])
+        self.assertEqual(checker.main(["prog", str(self.root)]), 1)
+
+    def test_loose_elf32_uses_its_own_machine_table(self):
+        (self.root / "libgood.so").write_bytes(GOOD_ARM)
+        other = self.root / "libother.so"
+        for machine, accepted in ((3, True), (40, True), (183, False), (243, False)):
+            header = struct.pack("<16sHHIIIIIHHHHHH", b"\x7fELF\x01\x01\x01",
+                                 3, machine, 1, 0, 0, 0, 0, 52, 0, 0, 0, 0, 0)
+            other.write_bytes(header)
+            with self.subTest(machine=machine):
+                result = checker.analyze([self.root], {"arm64-v8a"})
+                self.assertEqual(result["all_ok"], accepted)
+
     def test_unscoped_parse_error_fails_even_with_valid_arm64(self):
         good = self.root / "libgood.so"
         good.write_bytes(GOOD_ARM)

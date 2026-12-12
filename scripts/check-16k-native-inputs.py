@@ -9,7 +9,7 @@ ABI is taken from the lib/<abi>/ or jni/<abi>/ path element, else inferred
 from the ELF machine. Only shipped 64-bit ABIs are graded (--abi list; with
 no --abi, every 64-bit ABI present is graded -- strictly fail-closed).
 ELF32 libraries are reported, not graded. Unreadable archives, unparseable
-ELFs, or a requested ABI with no graded library are failures (exit 1/2),
+ELFs, unsupported loose ELF machines, or a requested ABI with no graded library are failures (exit 1/2),
 never silent skips.
 
 This covers inputs AGP resolves before compilation (runtime classpath AARs
@@ -37,7 +37,7 @@ spec = importlib.util.spec_from_file_location("verify16k", HERE / "verify-16k-ap
 verify16k = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify16k)
 
-MACHINE_ABI = {**verify16k.MACHINE_ABI, 40: "armeabi-v7a"}
+MACHINE_ABI_32 = {3: "x86", 40: "armeabi-v7a"}
 GRADED_64 = verify16k.GRADED_ABIS
 
 
@@ -101,12 +101,17 @@ def analyze(paths, abis, required_libs=()):
                 result["errors"].append(f"duplicate native input: {display}")
         for display, abi, data in entries:
             elf = elf_sha_and_grade(data)
-            # A damaged header cannot establish that a loose input is excluded.
+            # Only a recognized class/machine pair can establish a loose file's ABI.
+            is_64 = data[4:5] == b"\x02"
+            machines = verify16k.MACHINE_ABI if is_64 else MACHINE_ABI_32
+            inferred = machines.get(elf.get("machine"))
+            if abi is None and inferred is None and "error" not in elf:
+                elf["error"] = f"unsupported ELF{64 if is_64 else 32} machine {elf['machine']}"
             unscoped_error = abi is None and "error" in elf
             if unscoped_error:
                 result["errors"].append(f"{display}: invalid unscoped ELF: {elf['error']}")
-            abi = abi or MACHINE_ABI.get(elf.get("machine") or -1)
-            machine_ok = MACHINE_ABI.get(elf.get("machine") or -1) == abi
+            abi = abi or inferred
+            machine_ok = inferred is not None and inferred == abi
             in_scope = abi in GRADED_64 and (not abis or abi in abis)
             if in_scope and elf.get("graded_16k") and machine_ok:
                 graded_abis_found.add(abi)
