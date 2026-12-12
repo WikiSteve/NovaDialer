@@ -44,7 +44,7 @@ Builds:
       - sed -i "s/project.files(android.getBootClasspath().join(File.pathSeparator))/project.files({ android.getBootClasspath() })/" cmake/Android/gradle/build.gradle.cmake
       - popd
       - grep -Fq 'https://download.linphone.org/maven_repository/' ../settings.gradle.kts
-      - sed -i 's|https://download[.]linphone[.]org/maven_repository/|file://'"$HOME"'/.m2/repository/|' ../settings.gradle.kts
+      - sed -i '/^        maven {$/ { N; s|^        maven {\n            url = uri("https://download[.]linphone[.]org/maven_repository/")$|        mavenLocal() {|; }' ../settings.gradle.kts
     build:
       - pushd $$linphone-sdk$$
       - cmake --preset=android-sdk -B build-android -DLINPHONESDK_ANDROID_ARCHS=arm64,armv7 -DENABLE_GPL_THIRD_PARTIES=ON -DENABLE_G729=ON

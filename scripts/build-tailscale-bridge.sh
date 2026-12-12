@@ -16,7 +16,7 @@ set -euo pipefail
 #
 # 16K page-size note (NOVA-ALIGN): gomobile's generated libgojni.so must be
 # linked with a 16384-byte max page size or Android 16 KiB devices reject it.
-# The flag is passed explicitly below; NDK r27+ is required so every target
+# Both max and common page sizes are passed explicitly below; NDK r27+ is required so every target
 # uses the same external linker behaviour.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,7 +47,7 @@ for tool in gomobile gobind; do
     exit 1
   fi
 done
-export CGO_LDFLAGS="${CGO_LDFLAGS:-} -Wl,-z,max-page-size=16384"
+export CGO_LDFLAGS="${CGO_LDFLAGS:-} -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 # ---------------------------------------------------------------------------
 
 mkdir -p "${ROOT_DIR}/app/libs"

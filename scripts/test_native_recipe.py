@@ -88,11 +88,38 @@ class LinphoneRepository(unittest.TestCase):
             app = Path(tmp) / "app"
             app.mkdir()
             settings = app.parent / "settings.gradle.kts"
+            original += '\n        maven {\n            url = uri("https://example.org/")\n        }\n'
             settings.write_text(original)
             def rewrite():
                 return subprocess.run(["bash", "-ec", "\n".join(commands)],
                                       cwd=app, env={**os.environ, "HOME": tmp})
             self.assertEqual(rewrite().returncode, 0)
             self.assertEqual(settings.read_text(), original.replace(
-                "https://download.linphone.org/maven_repository/", f"file://{tmp}/.m2/repository/"))
+                'maven {\n            url = uri("https://download.linphone.org/maven_repository/")',
+                'mavenLocal() {'))
+            self.assertNotIn("file://", settings.read_text())
             self.assertNotEqual(rewrite().returncode, 0)
+
+
+class BridgeFlags(unittest.TestCase):
+    def test_bind_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "scripts").mkdir()
+            (root / "tailscale-bridge").mkdir()
+            (root / "source.properties").write_text("Pkg.Revision = 27.2.12479018\n")
+            script = root / "scripts/build-tailscale-bridge.sh"
+            shutil.copy(ROOT / "scripts" / script.name, script)
+            for tool, body in {
+                "go": 'echo "mod golang.org/x/mobile v0.0.0-20261202152028-1141fba19917"',
+                "gobind": "exit 1",
+                "gomobile": 'test "$1" = bind || exit 1\necho "$CGO_LDFLAGS" > ../app/libs/tailscale-bridge.aar',
+            }.items():
+                path = root / tool
+                path.write_text("#!/bin/sh\n" + body + "\n")
+                path.chmod(0o755)
+            env = dict(os.environ, PATH=tmp + ":" + os.environ["PATH"],
+                       ANDROID_NDK_HOME=tmp, CGO_LDFLAGS="-lm")
+            subprocess.run(["bash", script], env=env, check=True, capture_output=True)
+            self.assertEqual((root / "app/libs/tailscale-bridge.aar").read_text().split(),
+                             ["-lm", "-Wl,-z,max-page-size=16384", "-Wl,-z,common-page-size=16384"])
